@@ -562,7 +562,7 @@ function knightDist(a, b) {
   while (q.length) { const s = q.shift(); if (s === b) return seen.get(s); for (const n of knightMoves(s)) if (!seen.has(n)) { seen.set(n, seen.get(s) + 1); q.push(n); } }
   return 0;
 }
-const isLight = (sq) => (FILES.indexOf(sq[0]) + +sq[1]) % 2 === 1;
+const isLight = (sq) => (FILES.indexOf(sq[0]) + +sq[1]) % 2 === 0; // a1 is dark
 
 function drillFrame(main, foot = '') { return `<div class="vz drill"><div class="vz-head"><span class="vz-title">Drills</span>${D ? '<button class="btn ghost small-btn vz-quit" data-dk="home" title="Back to all drills">✕ Quit</button>' : ''}</div><div class="vz-main">${main}</div><div class="vz-foot">${foot}</div></div>`; }
 
