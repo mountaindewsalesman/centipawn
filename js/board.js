@@ -82,7 +82,7 @@ export class Board {
       const sq = this.orientation === 'w' ? FILES[x] + (8 - y) : FILES[7 - x] + (y + 1);
       const d = this.squares.get(i);
       d.dataset.sq = sq;
-      const light = (FILES.indexOf(sq[0]) + +sq[1]) % 2 === 1;
+      const light = (FILES.indexOf(sq[0]) + +sq[1]) % 2 === 0; // a1 is dark
       d.className = 'sq ' + (light ? 'light' : 'dark');
       d.innerHTML = '';
       if (y === 7) el('span', 'coord file', d).textContent = sq[0];
