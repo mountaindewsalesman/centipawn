@@ -29,7 +29,7 @@ patchFileFetch();
 const root = resolve(opt('--root', join(HERE, '..')));
 const imp = (p) => import(pathToFileURL(join(root, p)).href);
 const { Chess } = await import('../vendor/chess.js');
-const { evaluatePositions, buildReview, glancePass } = await imp('js/analyzer.js');
+const { evaluatePositions, buildReview } = await imp('js/analyzer.js');
 const { loadOpenings } = await imp('js/openings.js');
 const { winFor } = await imp('js/evals.js');
 await loadOpenings();
@@ -59,7 +59,7 @@ for (const c of cases) {
   const judge = (c.judge || game.moves.length) - 1;
   const g = { ...game, moves: game.moves.slice(0, judge + 1) };
   let positions;
-  try { positions = await evaluatePositions(g, pool, { depth }); if (glancePass) await glancePass(g, positions, pool); } catch (e) { console.error(c.id, e.message); process.exitCode = 2; continue; }
+  try { positions = await evaluatePositions(g, pool, { depth }); } catch (e) { console.error(c.id, e.message); process.exitCode = 2; continue; }
   const rev = buildReview(g, positions, depth);
   const r = rev.moves[judge];
   const expect = [].concat(c.expect);

@@ -43,34 +43,6 @@ export async function evaluatePositions(game, pool, opts = {}) {
   return positions;
 }
 
-/** search depths of the "first glance": does the move look bad to a very shallow search? */
-const GLANCE = [1, 2, 3, 4];
-
-/**
- * The first-glance pass: for every played move that offers material and that the full search doesn't call a clear
- * error, how much worse it looks than the shallow best move at depths 1–4 (the largest gap, in win%). A real
- * brilliancy looks bad at a glance and only works deeper. Stored as positions[i].sh. Cheap: depth-4 searches.
- */
-export async function glancePass(game, positions, pool, { priority = false } = {}) {
-  const ucis = game.moves.map((m) => m.uci);
-  await Promise.all(game.moves.map(async (m, i) => {
-    const P = positions[i], Q = positions[i + 1];
-    if (!P || !Q || !P.lines || !P.lines[0] || P.sh != null) return;
-    if (winFor(P.lines[0].eval, m.color) - winFor(Q.eval, m.color) > 15) return;
-    const mo = moveMotifs(m.before, m.uci);
-    if (!mo || !mo.sacrifice) return;
-    let gap = 0;
-    for (const d of GLANCE) {
-      const job = { fen: game.startFen, moves: ucis.slice(0, i), depth: d, multipv: 1 };
-      const [all, one] = await Promise.all([pool.analyse(job, { priority }), pool.analyse({ ...job, searchmoves: [m.uci] }, { priority })]);
-      if (!all.lines[0] || !one.lines[0]) continue;
-      gap = Math.max(gap, winFor(fromEngine(all.lines[0], m.color), m.color) - winFor(fromEngine(one.lines[0], m.color), m.color));
-    }
-    P.sh = Math.round(gap);
-  }));
-  return positions;
-}
-
 /** opts: { depth, priority, onProgress, human } — human: also gather Maia data for the human-aware review */
 export async function analyzeGame(game, pool, opts = {}) {
   await loadOpenings();
@@ -86,7 +58,6 @@ export async function analyzeGame(game, pool, opts = {}) {
   const positions = await evaluatePositions(game, pool, { ...opts, onProgress: onProgress && ((p) => onProgress(p * split)) });
   // keep stored lines compact
   for (const p of positions) for (const l of p.lines) l.pv = l.pv.slice(0, 12);
-  await glancePass(game, positions, pool, opts);
   if (H) {
     await H.humanPass(game, positions, pool, {
       depth: opts.depth || 16, priority: opts.priority, policies, elo,
@@ -103,14 +74,13 @@ export async function addHumanData(game, pool, opts = {}) {
   const a = game.analysis;
   const H = await import('./human.js');
   const positions = a.positions.map((p) => ({ ...p }));
-  await glancePass(game, positions, pool, opts);
   await H.humanPass(game, positions, pool, { depth: a.depth || 14, priority: opts.priority, onProgress: opts.onProgress });
   const { buildReviewAsync } = await import('./rescore.js');
   return buildReviewAsync(game, positions, a.depth, a.analyzedAt);
 }
 
 /** classification + scoring from raw engine data (cheap; can be re-run without the engine) */
-export function buildReview(game, positions, depth, { offset = 0, noSpoiler = false } = {}) {
+export function buildReview(game, positions, depth, { offset = 0, noSpoiler = false, debug = false } = {}) {
   const fens = [game.startFen, ...game.moves.map((m) => m.after)];
   // 'human' (objective, the default), 'relative' (to the players' ratings) or 'engine' (strict) — see practical.js
   const style = game.reviewStyle === 'engine' || game.reviewStyle === 'relative' ? game.reviewStyle : 'human';
@@ -186,9 +156,11 @@ export function buildReview(game, positions, depth, { offset = 0, noSpoiler = fa
     // players at this rating would play anyway — and a clearly best move few of them find is "great" too.
     const pRef = style === 'human' && H ? H.pRefPlayed : null;
     const pOwn = style === 'relative' && H ? H.pPlayed : null;
+    const dbg = {};
     const bc = brilliantCheck({ fen: m.before, uci: m.uci, color, P, Q, cls, loss, playedWin, winBefore, motifs, pOwn, elo: elos[color] });
     if (bc.ok) cls = 'brilliant';
     else {
+      if (debug && motifs && motifs.sacrifice) dbg.b = bc.why;
       const prev = game.moves[i - 1];
       const gc = greatCheck({
         color, P, Q, cls, bestWin, playedWin, legalCount, pRef, pOwn,
@@ -198,6 +170,7 @@ export function buildReview(game, positions, depth, { offset = 0, noSpoiler = fa
         queenPromo: m.uci.length > 4 && m.uci[4] === 'q',
       });
       if (gc.ok) cls = 'great';
+      else if (debug) dbg.g = gc.why;
     }
 
     // clock / time spent
@@ -220,6 +193,7 @@ export function buildReview(game, positions, depth, { offset = 0, noSpoiler = fa
     const oV = Hobj && Hobj.judged ? grade(Hobj.loss, false, Hobj) : eV, rV = Hrel && Hrel.judged ? grade(Hrel.loss, false, Hrel) : eV;
     if (oV !== eV || rV !== eV) rec.v = { e: eV, o: oV, r: rV, ol: +(Hobj ? Hobj.loss : loss).toFixed(1), rl: +(Hrel ? Hrel.loss : loss).toFixed(1) };
     if (hard) rec.hard = hard;
+    if (debug) rec.dbg = dbg;
     // tricky: the move hands the opponent a position only one or two hard-to-find moves hold, at no cost to the mover
     const T = trick[i + 1];
     if (T && T.t >= TRICKY_MOVE && !book && loss < 5 && !['inaccuracy', 'mistake', 'blunder', 'miss'].includes(cls)) rec.tricky = T.t;

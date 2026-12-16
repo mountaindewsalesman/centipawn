@@ -26,7 +26,7 @@ const engineOnly = args.includes('--engine');
 if (!engineOnly) useNodeMaia();
 const { humanPass } = await import('../js/human.js');
 const { brilliantCheck } = await import('../js/special.js');
-const { evaluatePositions, buildReview, glancePass } = await import('../js/analyzer.js');
+const { evaluatePositions, buildReview } = await import('../js/analyzer.js');
 const { loadOpenings } = await import('../js/openings.js');
 const { gameFromPgn } = await import('../js/games.js');
 await loadOpenings();
@@ -42,7 +42,7 @@ function chesscomLabels(pgn) {
     if (m[4] && !/^(1-0|0-1|1\/2-1\/2|\*)$/.test(m[4])) ply++;
     else if (m[1] && ply >= 0) {
       const t = /type;([A-Za-z]+)/.exec(m[1]);
-      if (t && !/^(Winner|Timeout|Resign|Checkmate|Draw)/.test(t[1])) out[ply] = t[1].toLowerCase();
+      if (t && !/^(Winner|Timeout|Resign|Checkmate|Draw|Abandon|Stalemate)/.test(t[1])) out[ply] = t[1] === 'GreatFind' ? 'great' : t[1].toLowerCase();
     }
   }
   return out;
@@ -58,10 +58,9 @@ for (const f of files) {
   game.reviewStyle = engineOnly ? 'engine' : 'human';
   const theirs = chesscomLabels(pgn);
   const positions = await evaluatePositions(game, pool, { depth });
-  await glancePass(game, positions, pool);
   if (!engineOnly) await humanPass(game, positions, pool, { depth });
   pool.save();
-  const rev = buildReview(game, positions, depth);
+  const rev = buildReview(game, positions, depth, { debug: true });
   console.log(`\n${f}  (${game.whiteElo ?? '?'} vs ${game.blackElo ?? '?'})`);
   rev.moves.forEach((r, i) => {
     const m = game.moves[i];
@@ -72,8 +71,8 @@ for (const f of files) {
     if (t) { stats[t] = stats[t] || { n: 0, ok: 0 }; stats[t].n++; if (ok) stats[t].ok++; }
     if (!t && special(r.cls)) { stats['extra ' + r.cls] = stats['extra ' + r.cls] || { n: 0, ok: 0 }; stats['extra ' + r.cls].n++; }
     const tag = r.tricky ? ' [tricky]' : '';
-    const why = r.cls === 'brilliant' || t === 'brilliant' ? `  (${r.cls === 'brilliant' ? 'brilliant' : 'not brilliant'}${positions[i].sh != null ? `, first glance −${positions[i].sh}%` : ''})` : '';
-    console.log(`  ${t ? (ok ? 'ok  ' : 'FAIL') : '    '} ${String(Math.floor(i / 2) + 1).padStart(3)}${m.color === 'w' ? '. ' : '...'}${m.san.padEnd(7)} ours ${r.cls.padEnd(10)} chess.com ${(t || '–').padEnd(10)} win ${r.bestWin.toFixed(0)}→${r.playedWin.toFixed(0)}${tag}${why}`);
+    const why = r.cls === 'brilliant' || t === 'brilliant' ? `  (${r.cls === 'brilliant' ? 'brilliant' : 'not brilliant'})` : '';
+    console.log(`  ${t ? (ok ? 'ok  ' : 'FAIL') : '    '} ${String(Math.floor(i / 2) + 1).padStart(3)}${m.color === 'w' ? '. ' : '...'}${m.san.padEnd(7)} ours ${r.cls.padEnd(10)} chess.com ${(t || '–').padEnd(10)} win ${r.bestWin.toFixed(0)}→${r.playedWin.toFixed(0)}${tag}${why}${(t === 'brilliant' || t === 'great') && r.cls !== t && r.dbg ? '  [' + [r.dbg.b && 'B: ' + r.dbg.b, r.dbg.g && 'G: ' + r.dbg.g].filter(Boolean).join(' · ') + ']' : ''}`);
   });
 }
 pool.close();

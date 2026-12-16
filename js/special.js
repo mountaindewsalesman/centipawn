@@ -16,8 +16,6 @@ import { winFor, winForElo } from './evals.js';
 export const WINNING_ANYWAY = 90;
 /** Brilliant: the mover must not be worse than about −0.5 after the sacrifice */
 export const BRILLIANT_MIN_WIN = 45;
-/** Brilliant: a sacrifice that a depth 1–4 search already sees as fine (gap below this, win%) is obvious, not brilliant */
-export const GLANCE_MIN = 6;
 /**
  * Brilliant: how much the sacrifice may give up against the best move (win%, as players at the mover's rating
  * convert), by rating (Lichess scale). chess.com is openly more generous at lower ratings; at the top only the best
@@ -59,6 +57,8 @@ export function sacrificeIsReal(fen, uci, pv, color, sacSq, mateLine) {
   if (sq !== sacSq) return { real: true, why: 'declined' };
   b = applyUci(b, reply);
   for (let k = 1; k <= 3 && k < pv.length; k++) {
+    // winning it back by promoting is the point of the sacrifice (clearing the way for a pawn), not a trade
+    if (pv[k].length > 4) return { real: true, why: 'promotes' };
     b = applyUci(b, pv[k]);
     if (bal(b) >= base - 1) return { real: false, why: `material regained ${k} pl${k === 1 ? 'y' : 'ies'} later` };
   }
@@ -165,8 +165,6 @@ export function brilliantCheck(ctx) {
   for (const l of P.lines || []) if (l.pv && l.pv[0] !== uci) alt = Math.max(alt ?? -1, W(l.eval));
   if ((alt ?? W(P.eval)) >= WINNING_ANYWAY) return no('completely winning anyway');
   if (pOwn != null && pOwn >= 0.5) return no('most players at this level play it');
-  // the first glance (analyzer.js glancePass): a sacrifice a depth 1–4 search already likes is plain to see
-  if (P.sh != null && P.sh < GLANCE_MIN) return no(`obvious at a glance (−${P.sh}% at depth ≤ 4)`);
   // A capture that leaves a piece en prise is usually a trade offer or a combination that wins the material
   // straight back (the fork trick …Nxe4 Nxe4 d5, Bxf7+ Kxf7 Nxe4) — only a real sacrifice if the material stays
   // given up. (A quiet move that offers a piece — a deflection, Greek gift, interference — is a sacrifice even

@@ -283,14 +283,15 @@ The app asks the browser to keep it persistent, but clearing site data, a differ
 - **Labels** follow chess.com's published rules. Best/Excellent/Good/Inaccuracy/Mistake/Blunder: winning chances
   (expected points) lost — under 2 · 2–5 · 5–10 · 10–20 · 20 or more. **Brilliant**: a real piece sacrifice (left en
   prise or given up in an exchange, by static exchange evaluation; not a desperado, not a promotion, not a "sacrifice"
-  that is won straight back if accepted — the fork trick, Bxf7+ … Nxe4) that **looks bad at first glance** — a
-  depth 1–4 search rates it at least 6% worse than its own favourite — but holds up in the full search. How close to
+  that is won straight back if accepted — the fork trick, Bxf7+ … Nxe4; winning it back by promoting a pawn still
+  counts as a sacrifice). How close to
   the best move it must be, "not worse after it" and "not completely winning anyway" are judged by how players **at
   the mover's rating** actually convert an advantage (fitted on 754k positions from rated lichess games,
   `tests/fit-win-curve.py`: +6.5 scores 72% at lichess 1000–1200 but 86% at 2200–2400). So at lower ratings a
   sacrifice may give up a little more (up to 6% at lichess ≈1100, the best move or within 1% at the top) and a
   big material lead doesn't count as "completely winning" — chess.com is openly more generous with Brilliant at
-  lower ratings, and its 514-rated 13.Qd3!! (tests/fixtures/chesscom-reviewed) is the reference case. **Great**: the
+  lower ratings. Reference cases: chess.com's own Brilliants in `tests/fixtures/chesscom-reviewed/` (a 514-rated
+  13.Qd3!!, a 1575-rated 12.Be4!! and 30.Qxc6!!), all three matched. **Great**: the
   best move when the next best loses at least 10% winning chances (it turns losing into equal, equal into winning, or
   is the only move that keeps the advantage), not clearly losing after it, the next best not completely winning
   anyway, and not a recapture, a free piece, a queen promotion, the mating move itself or a near-forced reply. The

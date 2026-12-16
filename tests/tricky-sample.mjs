@@ -21,7 +21,7 @@ mkdirSync(CACHE, { recursive: true });
 
 patchFileFetch();
 useNodeMaia();
-const { evaluatePositions, buildReview, glancePass } = await import('../js/analyzer.js');
+const { evaluatePositions, buildReview } = await import('../js/analyzer.js');
 const { humanPass } = await import('../js/human.js');
 const { loadOpenings } = await import('../js/openings.js');
 const { gameFromPgn } = await import('../js/games.js');
@@ -41,19 +41,17 @@ for (const pgn of pgns) {
   let positions;
   if (existsSync(f)) {
     positions = JSON.parse(readFileSync(f, 'utf8'));
-    if (!positions.some((p) => p && p.sh != null) && !positions.glanced) { await glancePass(game, positions, pool); writeFileSync(f, JSON.stringify(positions)); }
   } else {
     positions = await evaluatePositions(game, pool, { depth });
     for (const p of positions) for (const l of p.lines) l.pv = l.pv.slice(0, 12);
-    await glancePass(game, positions, pool);
-    await humanPass(game, positions, pool, { depth });
+      await humanPass(game, positions, pool, { depth });
     writeFileSync(f, JSON.stringify(positions));
   }
   const rev = buildReview(game, positions, depth);
   const tr = rev.trick || [];
   for (const T of tr) if (T) hist[Math.min(10, Math.floor(T.t / 10))]++;
   const tricky = rev.moves.map((r, i) => ({ r, i })).filter(({ r }) => r.tricky);
-  for (const [i, r] of rev.moves.entries()) if (r.cls === 'brilliant' || r.cls === 'great') specials.push(`${r.cls.padEnd(9)} ${game.moves[i].color === 'w' ? game.whiteElo : game.blackElo} ${Math.floor(i / 2) + 1}${game.moves[i].color === 'w' ? '.' : '...'}${game.moves[i].san}  win ${r.bestWin.toFixed(0)}→${r.playedWin.toFixed(0)}${positions[i].sh != null ? ' glance −' + positions[i].sh : ''}  ${game.moves[i].before}`);
+  for (const [i, r] of rev.moves.entries()) if (r.cls === 'brilliant' || r.cls === 'great') specials.push(`${r.cls.padEnd(9)} ${game.moves[i].color === 'w' ? game.whiteElo : game.blackElo} ${Math.floor(i / 2) + 1}${game.moves[i].color === 'w' ? '.' : '...'}${game.moves[i].san}  win ${r.bestWin.toFixed(0)}→${r.playedWin.toFixed(0)}  ${game.moves[i].before}`);
   nMoves += rev.moves.length; nTricky += tricky.length;
   const s = rev.summary;
   rows.push(`${String(game.whiteElo).padStart(4)}-${String(game.blackElo).padEnd(4)} ${String(game.moves.length).padStart(3)} plies  tricky W ${s.w.tricky.set}/${s.w.tricky.faced} (${s.w.tricky.moves})  B ${s.b.tricky.set}/${s.b.tricky.faced} (${s.b.tricky.moves})` +
