@@ -1181,3 +1181,14 @@ dialog.shot-dlg { width: min(940px, 96vw); max-height: 96vh; }
 @media (max-width: 760px) {
   .shot-main { grid-template-columns: 1fr; }
 }
+
+/* trickiness */
+.trickbars { display: flex; gap: 3px; flex: none; margin-left: -4px; }
+.trickbars .tb { width: 9px; background: #2a3142; border-radius: 4px; position: relative; overflow: hidden; opacity: .75; }
+.trickbars .tb.tomove { opacity: 1; }
+.trickbars .tb i { position: absolute; left: 0; right: 0; bottom: 0; background: #a06ee0; transition: height .35s ease; }
+.trickbars .tb span { position: absolute; left: 0; right: 0; top: 2px; text-align: center; font-size: 8px; line-height: 1; color: #cfd6e4; }
+.mv-trick { display: inline-flex; margin-left: 3px; vertical-align: -2px; }
+.trick-ico { flex: none; vertical-align: -2px; }
+.trick-note { margin-top: 6px; padding: 6px 8px; border-left: 3px solid #a06ee0; background: rgba(160, 110, 224, .08); border-radius: 4px; font-size: 13px; }
+.trick-sub { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 4px; font-size: 11px; }

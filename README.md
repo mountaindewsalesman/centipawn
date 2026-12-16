@@ -69,6 +69,16 @@ back them up.
 **Review** (per game)
 - Accuracy % per player, estimated Elo for the game, average centipawn loss, accuracy by game phase.
 - Every move classified: **Brilliant !!, Great !, Best ★, Excellent, Good, Book, Inaccuracy ?!, Mistake ?, Miss ✕, Blunder ??, Forced**.
+- **Trickiness** (purple, ⚡): how hard a position is to survive *for a player at that rating*. A position is tricky
+  when only one or two moves hold it, everything else people play loses real ground, and players at this level
+  rarely find the holding move(s) (Maia's move probabilities at their rating). The engine may well call it equal.
+  - Two thin purple **trickiness bars** next to the eval bar: the side to move's trickiness now, and the other
+    player's at their last move. Hover for which moves hold and how often they're found.
+  - A move that hands the opponent a position of trickiness 60+ without costing the mover anything gets the
+    **tricky** tag (⚡ in the move list, with an explanation under the move). It's meant to be rare — about one every
+    few games.
+  - In the game summary, per player: **tricky** (average trickiness of the positions they handed the opponent),
+    **faced** (of their own positions) and the number of tricky moves, plus a *Tricky moves* list.
 - **Move judgement** — three styles (Settings → *Move judgement*, or the *Re-analyze…* dialog). Every analysis keeps
   what all three need, so switching is instant (a re-score, no new engine work), and the explanations are written the
   same way in all three; only the verdicts differ.
@@ -273,13 +283,22 @@ The app asks the browser to keep it persistent, but clearing site data, a differ
 - **Labels** follow chess.com's published rules. Best/Excellent/Good/Inaccuracy/Mistake/Blunder: winning chances
   (expected points) lost — under 2 · 2–5 · 5–10 · 10–20 · 20 or more. **Brilliant**: a real piece sacrifice (left en
   prise or given up in an exchange, by static exchange evaluation; not a desperado, not a promotion, not a "sacrifice"
-  that is won straight back if accepted — the fork trick, Bxf7+ … Nxe4), the best or practically the best move, not
-  worse than about −0.5 after it, and the next-best move wasn't already completely winning (≈ +6). **Great**: the
+  that is won straight back if accepted — the fork trick, Bxf7+ … Nxe4) that **looks bad at first glance** — a
+  depth 1–4 search rates it at least 6% worse than its own favourite — but holds up in the full search. How close to
+  the best move it must be, "not worse after it" and "not completely winning anyway" are judged by how players **at
+  the mover's rating** actually convert an advantage (fitted on 754k positions from rated lichess games,
+  `tests/fit-win-curve.py`: +6.5 scores 72% at lichess 1000–1200 but 86% at 2200–2400). So at lower ratings a
+  sacrifice may give up a little more (up to 6% at lichess ≈1100, the best move or within 1% at the top) and a
+  big material lead doesn't count as "completely winning" — chess.com is openly more generous with Brilliant at
+  lower ratings, and its 514-rated 13.Qd3!! (tests/fixtures/chesscom-reviewed) is the reference case. **Great**: the
   best move when the next best loses at least 10% winning chances (it turns losing into equal, equal into winning, or
   is the only move that keeps the advantage), not clearly losing after it, the next best not completely winning
   anyway, and not a recapture, a free piece, a queen promotion, the mating move itself or a near-forced reply. The
   rules live in `js/special.js`; `node tests/classify.mjs` checks them against a set of famous sacrifices, rule
-  cases and lichess puzzles (only-move positions), and `node tests/calibrate.mjs` compares accuracies with chess.com's
+  cases and lichess puzzles (only-move positions), `node tests/review-parity.mjs` checks whole games against
+  chess.com's own labels (exported PGNs from chess.com's Game Review carry them; drop more into
+  `tests/fixtures/chesscom-reviewed/`), `node tests/tricky-sample.mjs games.pgn` reports how often moves are tagged
+  tricky, and `node tests/calibrate.mjs` compares accuracies with chess.com's
   on real games from its public API (which has no per-move labels).
 - **Accuracy** uses the published lichess formula (win-probability loss per move, volatility-weighted).
   chess.com's CAPS formula is private, so expect differences of a few points either way.

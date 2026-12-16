@@ -74,7 +74,7 @@ export function clockPenalty(sec) {
 }
 
 // A few workers, so game reviews (one policy per position) don't take long; Play only ever needs one at a time.
-const POOL = Math.max(1, Math.min(3, Math.floor((navigator.hardwareConcurrency || 4) / 3)));
+const POOL = Math.max(1, Math.min(3, Math.floor(((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4) / 3)));
 const workers = [];
 let seq = 0;
 const pending = new Map();
@@ -105,7 +105,12 @@ function ensure() {
   return workers.reduce((a, b) => (b.busy < a.busy ? b : a));
 }
 
+/** tests (Node, no workers): answer requests in-process with `fn(msg)` → same shape as the worker's reply */
+let backend = null;
+export function setMaiaBackend(fn) { backend = fn; }
+
 function ask(msg) {
+  if (backend) return Promise.resolve().then(() => backend(msg));
   const w = ensure();
   const id = ++seq;
   w.busy++;

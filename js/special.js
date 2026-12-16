@@ -10,12 +10,23 @@
 // CC BY-NC-SA — used as references only, nothing copied) and our own parity tests (tests/classify.mjs).
 import { Chess } from '../vendor/chess.js';
 import { parseFen, applyUci, material, inCheck, hangingPieces, see, sqIdx, VAL } from './tactics.js';
-import { winFor } from './evals.js';
+import { winFor, winForElo } from './evals.js';
 
 /** the next-best move scoring above this (win %, ≈ +6) means the position was completely winning anyway */
 export const WINNING_ANYWAY = 90;
 /** Brilliant: the mover must not be worse than about −0.5 after the sacrifice */
 export const BRILLIANT_MIN_WIN = 45;
+/** Brilliant: a sacrifice that a depth 1–4 search already sees as fine (gap below this, win%) is obvious, not brilliant */
+export const GLANCE_MIN = 6;
+/**
+ * Brilliant: how much the sacrifice may give up against the best move (win%, as players at the mover's rating
+ * convert), by rating (Lichess scale). chess.com is openly more generous at lower ratings; at the top only the best
+ * move or a near-equal one counts. Without ratings: the best move, or within 1%.
+ */
+export function brilliantTolerance(elo) {
+  if (!elo) return 1;
+  return Math.max(1, Math.min(6, 1 + (2300 - elo) * 5 / 1200));
+}
 /** Great: the mover must not be clearly losing after the move (≈ −1) */
 export const GREAT_MIN_WIN = 40;
 /** Great: the next-best move must lose at least this much (win %, = 0.10 expected points: mistake territory) */
@@ -138,16 +149,24 @@ export function wonStraightBack(fen, uci, color, sacSq) {
  * (P / Q = engine data before / after the move). Returns { ok, why }.
  */
 export function brilliantCheck(ctx) {
-  const { fen, uci, color, P, Q, cls, loss, playedWin, winBefore, motifs, pOwn } = ctx;
+  const { fen, uci, color, P, Q, cls, loss, motifs, pOwn, elo } = ctx;
   const no = (why) => ({ ok: false, why });
   if (!motifs || !motifs.sacrifice) return no('no sacrifice');
-  if (!(cls === 'best' || (cls === 'excellent' && loss < 1))) return no('not best');
   if (Q && Q.eval && Q.eval.mate === 0) return no('checkmate itself');
   if (inCheck(parseFen(fen).sq, color)) return no('escaping check');
-  if (playedWin < BRILLIANT_MIN_WIN) return no('worse after it');
-  const alt = alternativeWin(P, uci, color);
-  if ((alt ?? winBefore) >= WINNING_ANYWAY) return no('completely winning anyway');
+  // win% as players at the mover's rating convert (the plain lichess model when the game has no ratings)
+  const W = (e) => winForElo(e, color, elo);
+  const bestR = W(P.lines && P.lines[0] ? P.lines[0].eval : P.eval);
+  const playedR = Q && Q.eval ? W(Q.eval) : ctx.playedWin;
+  const lossR = cls === 'best' ? 0 : Math.max(0, bestR - playedR);
+  if (!(cls === 'best' || (elo ? lossR <= brilliantTolerance(elo) : cls === 'excellent' && loss < 1))) return no('not best');
+  if (playedR < BRILLIANT_MIN_WIN) return no('worse after it');
+  let alt = null;
+  for (const l of P.lines || []) if (l.pv && l.pv[0] !== uci) alt = Math.max(alt ?? -1, W(l.eval));
+  if ((alt ?? W(P.eval)) >= WINNING_ANYWAY) return no('completely winning anyway');
   if (pOwn != null && pOwn >= 0.5) return no('most players at this level play it');
+  // the first glance (analyzer.js glancePass): a sacrifice a depth 1–4 search already likes is plain to see
+  if (P.sh != null && P.sh < GLANCE_MIN) return no(`obvious at a glance (−${P.sh}% at depth ≤ 4)`);
   // A capture that leaves a piece en prise is usually a trade offer or a combination that wins the material
   // straight back (the fork trick …Nxe4 Nxe4 d5, Bxf7+ Kxf7 Nxe4) — only a real sacrifice if the material stays
   // given up. (A quiet move that offers a piece — a deflection, Greek gift, interference — is a sacrifice even

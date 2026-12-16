@@ -73,7 +73,7 @@ class NodeEngine {
     this.send('ucinewgame');
     this.send('setoption name MultiPV value ' + (job.multipv || 1));
     this.send('position fen ' + job.fen + (job.moves && job.moves.length ? ' moves ' + job.moves.join(' ') : ''));
-    this.send('go depth ' + (job.depth || 16));
+    this.send('go depth ' + (job.depth || 16) + (job.searchmoves && job.searchmoves.length ? ' searchmoves ' + job.searchmoves.join(' ') : ''));
     const best = await done;
     this.listeners.delete(onLine);
     return { lines: lines.filter(Boolean), bestmove: best.split(' ')[1] };
@@ -94,7 +94,7 @@ export class NodePool {
     this.misses = 0;
   }
   key(job) {
-    return `${job.fen}|${(job.moves || []).join(' ')}|d${job.depth || 16}|m${job.multipv || 1}`;
+    return `${job.fen}|${(job.moves || []).join(' ')}|d${job.depth || 16}|m${job.multipv || 1}` + (job.searchmoves && job.searchmoves.length ? `|s${job.searchmoves.join(',')}` : '');
   }
   analyse(job) {
     const k = this.key(job);

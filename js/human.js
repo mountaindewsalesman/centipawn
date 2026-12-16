@@ -14,7 +14,7 @@ import { fromEngine, winFor } from './evals.js';
 import { cashIn } from './coach.js';
 import { REF_ELO } from './practical.js';
 
-export const HUMAN_VERSION = 3;
+export const HUMAN_VERSION = 4; // 4: trickiness data (h.t)
 
 /** does a saved analysis carry human data from this version? */
 export const hasHuman = (a) => !!(a && a.positions && a.positions[0] && a.positions[0].hm && a.positions[0].hm.v === HUMAN_VERSION);
@@ -204,16 +204,35 @@ export async function humanPass(game, positions, pool, { depth = 14, priority = 
     extras.set(i, x);
     tick();
   });
-  await Promise.all([...onlyJobs, ...flagJobs]);
+  // 6. trickiness (see tricky.js): in positions where players at this level often play something other than a
+  //    move the engine's lines show holding, the engine's verdict on their popular moves
+  const trick = new Map();
+  const trickJobs = positions.map(async (P, i) => {
+    if (i >= game.moves.length || !P || !P.lines || !P.lines[0] || !pols[i] || pols[i].length < 2) return;
+    const side = i % 2 === 0 ? startTurn : opp(startTurn);
+    const best = winFor(P.lines[0].eval, side);
+    if (best < 20) return; // already lost: nothing to hold
+    const holdP = P.lines.filter((l) => winFor(l.eval, side) >= best - 10).reduce((s, l) => s + pOf(pols[i], l.pv[0]), 0);
+    if (holdP >= 0.6) return; // most players at this level find a holding move
+    const known = new Set([...P.lines.map((l) => l.pv[0]), ucis[i]]);
+    const list = popular(pols[i], 6).filter((u) => !known.has(u));
+    if (!list.length) return;
+    try {
+      const ev = await evalMoves(ucis.slice(0, i), list);
+      trick.set(i, list.filter((u) => ev[u]).map((u) => [u, ev[u].eval]));
+    } catch (e) { if (e.message === 'cancelled') throw e; console.warn('trick pass', e); }
+  });
+  await Promise.all([...onlyJobs, ...flagJobs, ...trickJobs]);
 
   // store: trimmed policies everywhere, extras on the flagged moves, the strong-player policy at only-moves
   positions.forEach((pos, i) => {
     if (!pos) return;
     const h = {};
-    if (pols[i]) h.p = trim(pols[i], [game.moves[i] && game.moves[i].uci, ...(pos.lines || []).slice(0, 2).map((l) => l.pv[0])]);
+    if (pols[i]) h.p = trim(pols[i], [game.moves[i] && game.moves[i].uci, ...(pos.lines || []).slice(0, 2).map((l) => l.pv[0]), ...(trick.get(i) || []).map((x) => x[0])]);
     if (extras.has(i)) h.x = extras.get(i);
     if (refAt.has(i)) h.r = refAt.get(i);
-    if (h.p || h.x || h.r) pos.h = h; else delete pos.h;
+    if (trick.has(i)) h.t = trick.get(i);
+    if (h.p || h.x || h.r || h.t) pos.h = h; else delete pos.h;
   });
   if (positions[0]) positions[0].hm = { v: HUMAN_VERSION, elo, ref: REF_ELO, ok: pols.some(Boolean) };
   return positions;

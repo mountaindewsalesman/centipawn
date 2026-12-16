@@ -20,6 +20,25 @@ export function winW(e) {
 
 export const winFor = (e, color) => (color === 'w' ? winW(e) : 100 - winW(e));
 
+// How well players at a rating convert an advantage. Fitted on 754k (eval, result) samples from 97k rated lichess
+// games (June 2020, ≥3-minute games between players within 150 points; tests/fit-win-curve.py): the score for
+// White as 1/(1+e^(−k·cp)), one k per 200-point band (Lichess rating, centre of the band). +6.5 scores 72% at 1000–1200 and 86% at 2200–2400.
+// The lichess model above (k ≈ 0.00368) matches the strongest players.
+const K_BY_ELO = [[900, 0.00101], [1100, 0.00118], [1300, 0.0015], [1500, 0.00184], [1700, 0.00208], [1900, 0.00237], [2100, 0.00254], [2300, 0.0028], [2700, 0.00368]];
+export function kForElo(elo) {
+  if (!elo) return 0.00368208;
+  const t = K_BY_ELO;
+  if (elo <= t[0][0]) return t[0][1];
+  for (let i = 1; i < t.length; i++) if (elo <= t[i][0]) return t[i - 1][1] + (elo - t[i - 1][0]) * (t[i][1] - t[i - 1][1]) / (t[i][0] - t[i - 1][0]);
+  return t[t.length - 1][1];
+}
+/** win% for `color` as players rated `elo` (Lichess scale) actually score from this eval; no elo = the lichess model */
+export function winForElo(e, color, elo) {
+  if (!elo || !e || e.mate !== undefined) return winFor(e, color);
+  const cp = Math.max(-1500, Math.min(1500, e.cp)) * (color === 'w' ? 1 : -1);
+  return 100 / (1 + Math.exp(-kForElo(elo) * cp));
+}
+
 /** centipawns for White, mates squashed to ±1000 (for ACPL and graphs) */
 export function cpW(e) {
   if (!e) return 0;

@@ -37,7 +37,17 @@ Legend: ☐ not started · ◐ in progress · ☑ done (merged into `claude/gift
 - D done: classification parity (merged, 74/74 on test set)
 - All merged & tested. Next: PR into main → Pages goes live.
 
+
+## Round 5
+| # | Task | Status | Notes |
+|---|------|--------|-------|
+| 26 | Square colours (a1 was light) | ☑ | Board and the Board Vision colour drill. Merged as PR #6 |
+| 27 | Brilliant parity at all ratings | ☑ | The reference case is a 514-rated chess.com 13.Qd3!!: a queen sacrifice that Stockfish rates ~2.5 pawns below Qe2 at depth 24. It was ours: inaccuracy; now Brilliant. Two changes: (a) **first glance**, the user's idea: a depth 1–4 search must see the sacrifice as ≥6% worse than its own pick. Every known brilliant in the tests does (8–66%); the obvious "sacrifices" (mate in 1, queen trades, pseudo-sacs) don't (≈0%). (b) **rating-aware win%**: fitted on 754k lichess positions (`tests/fit-win-curve.py`). "Close enough to best", "not worse after" and "completely winning anyway" are judged as players at the mover's rating convert, so low ratings are more lenient, as chess.com says it is. 74/74 test cases still agree; 6 Brilliants in 26 sample games across 650–2560 |
+| 28 | Whole-game parity harness vs chess.com's own labels | ☑ | `tests/review-parity.mjs` reads the `[%c_effect …type;Brilliant…]` marks in PGNs exported from chess.com Game Review (`tests/fixtures/chesscom-reviewed/`). 5/5 labels on the first game. **Needs more games**, especially ones with brilliants at different ratings |
+| 29 | Trickiness metric, tricky-move tag, per-player numbers, bars beside the eval bar | ☑ | `js/tricky.js`. Trickiness (0–100) = chance a player at that rating misses every holding move (Maia) × what missing costs, for positions where only 1–2 moves hold. The human pass evaluates the popular moves where needed (`h.t`). Tag at ≥60 when the move itself costs nothing: 0.31 per game on 26 sample games (`tests/tricky-sample.mjs`). Older reviews are upgraded automatically when opened (human data v4) |
+
 ## Follow-ups (not started)
+- More chess.com-reviewed PGNs at different ratings to tune Brilliant and Great (Great looks generous: 39 in 26 sample games; it's unchecked against chess.com's labels)
 - Practice: apply the new filter to "Spot the threat" and "Only move" puzzles
 - Classification: calibrate on games below 1500
 - Board Vision: coordinates-only drill
