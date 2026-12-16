@@ -3,7 +3,7 @@ import { Chess } from '../vendor/chess.js';
 import { S, $, $$, esc, toast, on, emit, colorOf, youColorOf, isMe, fmtDate, fmtClock, fmtSpent, fmtTc, accColor, playSound, playMoveSound, saveSettings, TC_ICON } from './state.js';
 import { Board } from './board.js';
 import { EvalGraph } from './graph.js';
-import { CLASSES, ORDER, BAD, KEY, badgeSvg, trickSvg } from './classes.js';
+import { CLASSES, ORDER, BAD, KEY, badgeSvg } from './classes.js';
 import { winW, winFor, formatEval } from './evals.js';
 import { positionOverlays, parseFen, sqName } from './tactics.js';
 import { buildReview, terminalEval, judgeMove } from './analyzer.js';
@@ -1057,7 +1057,6 @@ function renderCoach() {
   box.innerHTML = `<div class="coach-top">${badgeSvg(r.cls, 24)}<span class="label" style="color:${CLASSES[r.cls].color}">${label}</span>${evChip(knownEval(c.fen) || (c.pos && c.pos.eval))}</div>
     <div class="coach-text">${renderComment(r.comment, boldSan)}</div>
     ${r.hard ? hardNote(r) : ''}
-    ${r.tricky ? `<div class="trick-note">${TRICK_ICON} <b>Tricky move.</b> ${trickSentence(g, a, R.ply)}</div>` : ''}
     ${linesBlock(r)}
     ${humanBox(R.ply - 1)}
     ${r.timeSpent != null ? `<div class="muted small" style="margin-top:4px">Time spent: ${fmtSpent(r.timeSpent)}</div>` : ''}
@@ -1351,7 +1350,6 @@ const badgeFor = (r) => (!r ? '<span class="mv-b"></span>'
   : `<span class="mv-b">${badgeSvg(r.cls, QUIET.includes(r.cls) ? 11 : 15)}</span>`);
 /** small ⚙ after a move the engine alone would call an error */
 const hardMark = (r) => (r && r.hard ? `<span class="mv-hard" title="A pure engine review calls this ${esc(CLASSES[r.hard.ecls].label.toLowerCase())}, but the line behind it ${r.hard.mode === 'relative' ? 'is rarely found at this level' : `needs a move even ${REF_ELO}-rated players practically never play`}">${ENGINE_ICON}</span>` : '');
-const TRICK_ICON = trickSvg(13);
 /** the moves that hold a tricky position, as SAN */
 function holdSans(fen, hold) {
   return (hold || []).map((u) => { try { return new Chess(fen).move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san; } catch { return null; } }).filter(Boolean);
@@ -1367,7 +1365,6 @@ function trickSentence(g, a, k) {
   const pct = Math.round(T.p * 100);
   return `Only ${sans.length ? '<b>' + sans.map(esc).join('</b> or <b>') + '</b>' : 'one hard move'} hold${sans.length === 1 ? 's' : ''} for ${side} here — players at this level find ${sans.length === 1 ? 'it' : 'one of them'} about ${pct < 1 ? '1 time in 100 or less' : pct + '% of the time'}, and the other moves they play give up about ${Math.round(T.s)} points of winning chances.`;
 }
-const trickMark = (r) => (r && r.tricky ? `<span class="mv-trick" title="Tricky move: it leaves the opponent only one or two hard-to-find moves (trickiness ${r.tricky})">${TRICK_ICON}</span>` : '');
 const evalText = (pos) => (pos && pos.eval ? `<span class="mv-ev">${esc(formatEval(pos.eval, { short: true }))}</span>` : '<span class="mv-ev"></span>');
 
 /**
@@ -1401,7 +1398,7 @@ function renderMoves() {
     const m = g.moves[i], r = a && a.moves[i];
     const hide = i >= hideFrom;
     html += `<div class="mv-row main ${!R.node && R.ply === i + 1 ? 'cur' : ''} ${r ? 'c-' + r.cls : ''} ${hide ? 'spoiler' : ''}" data-ply="${i + 1}">
-      <span class="mv-n">${moveNo(m.before)}</span>${badgeFor(r)}<span class="san">${esc(m.san)}</span>${hide ? '' : hardMark(r) + trickMark(r)}${hide ? '<span class="mv-ev"></span>' : evalText(a && a.positions[i + 1])}${r && r.timeSpent != null ? `<span class="t">${fmtSpent(r.timeSpent)}</span>` : ''}</div>`;
+      <span class="mv-n">${moveNo(m.before)}</span>${badgeFor(r)}<span class="san">${esc(m.san)}</span>${hide ? '' : hardMark(r)}${hide ? '<span class="mv-ev"></span>' : evalText(a && a.positions[i + 1])}${r && r.timeSpent != null ? `<span class="t">${fmtSpent(r.timeSpent)}</span>` : ''}</div>`;
     if (!hide) html += branches(R.vars.get(i + 1));
   }
   if (g.result && g.result !== '*' && total) html += `<div class="result-row">${esc(g.result.replace('1/2-1/2', '½–½'))}${g.termination ? ` · ${esc(g.termination)}` : ''}</div>`;
@@ -1507,9 +1504,8 @@ function renderSummary() {
     const cc = g.chesscomAccuracy && g.chesscomAccuracy[c];
     return `<div class="acc-card ${c}"><div class="who">${esc(name)}</div>
       <div class="big">${x.accuracy != null ? x.accuracy.toFixed(1) : '–'}</div><div class="sub">accuracy${cc ? ` · chess.com ${cc.toFixed(1)}` : ''}</div>
-      <div class="elo" title="${esc(x.estBasis === 'own' ? 'Chesskit formula: your rating, adjusted by how your ACPL this game compares with the ACPL typical for that rating.' : x.estBasis === 'opponent' ? 'Chesskit formula, anchored on the opponent\'s rating (this player\'s rating is missing).' : 'Chesskit formula from ACPL alone (no ratings in this game): 3100 × e^(−ACPL/100).')}">${x.estElo ? `Est. Elo ≈ ${x.estElo}` : '&nbsp;'}</div><div class="sub">ACPL ${x.acpl}</div>${x.tricky && x.tricky.set != null ? `<div class="sub trick-sub" title="Trickiness: how hard the positions this player handed the opponent were to survive at the opponent's rating (0–100, average over the game), and how hard their own were. Tricky moves leave the opponent only one or two hard-to-find moves.">${TRICK_ICON} tricky ${x.tricky.set} · faced ${x.tricky.faced ?? '–'}${x.tricky.moves ? ` · ${x.tricky.moves} tricky move${x.tricky.moves === 1 ? '' : 's'}` : ''}</div>` : ''}</div>`;
+      <div class="elo" title="${esc(x.estBasis === 'own' ? 'Chesskit formula: your rating, adjusted by how your ACPL this game compares with the ACPL typical for that rating.' : x.estBasis === 'opponent' ? 'Chesskit formula, anchored on the opponent\'s rating (this player\'s rating is missing).' : 'Chesskit formula from ACPL alone (no ratings in this game): 3100 × e^(−ACPL/100).')}">${x.estElo ? `Est. Elo ≈ ${x.estElo}` : '&nbsp;'}</div><div class="sub">ACPL ${x.acpl}</div></div>`;
   };
-  const trickyMoves = a.moves.map((r, i) => ({ r, i })).filter(({ r }) => r.tricky);
   const rows = ORDER.map((k) => {
     const w = s.w.counts[k] || 0, b = s.b.counts[k] || 0;
     return `<tr class="${w + b ? '' : 'zero'}"><td class="c" style="color:${CLASSES[k].color}">${w}</td><td class="l">${badgeSvg(k, 18)} ${CLASSES[k].label}</td><td class="c" style="color:${CLASSES[k].color}">${b}</td></tr>`;
@@ -1547,7 +1543,6 @@ function renderSummary() {
     <div><div class="section-title">Accuracy by phase</div>${phase('opening', 'Opening')}${phase('middlegame', 'Middlegame')}${phase('endgame', 'Endgame')}</div>
     ${hl.clock.length ? `<div><div class="section-title">The clock</div>${ul(hl.clock)}</div>` : ''}
     <div><div class="section-title">All key moments</div><div class="key-moments">${km.length ? km.map(({ r, i }) => `<div class="km" data-ply="${i + 1}">${badgeSvg(r.cls, 18)}<b>${moveNumberLabel(i)}${esc(g.moves[i].san)}</b><span class="km-t">${esc(plainComment(r.comment).replace(/^.*?\.\s/, ''))}</span></div>`).join('') : '<div class="muted small">A clean game — no big swings.</div>'}</div></div>
-    ${trickyMoves.length ? `<div><div class="section-title">Tricky moves</div><div class="muted small" style="margin-bottom:6px">Moves that left the opponent only one or two hard-to-find ways to hold on.</div><div class="key-moments">${trickyMoves.map(({ r, i }) => `<div class="km" data-ply="${i + 1}">${TRICK_ICON}<b>${moveNumberLabel(i)}${esc(g.moves[i].san)}</b><span class="km-t">${trickSentence(g, a, i + 1)}</span></div>`).join('')}</div></div>` : ''}
     ${hidden.length ? `<div><div class="section-title">${rel ? 'Hard-to-see moments' : 'Engine-only moments'}</div><div class="muted small" style="margin-bottom:6px">${rel ? 'A pure engine review would call these errors, but the better move or the refutation is something players at this level rarely find, so they count for less.' : `A pure engine review would call these errors, but the better move or the refutation needs a move even ${REF_ELO}-rated players play less than 1 time in 100, so they don't count.`} Worth a look, not worth worrying about.</div><div class="key-moments">${hidden.map(({ r, i }) => `<div class="km hidden-km" data-ply="${i + 1}">${badgeSvg(r.cls, 18)}<b>${moveNumberLabel(i)}${esc(g.moves[i].san)}</b><span class="km-t"><span class="eng-tag">${ENGINE_ICON}${esc(CLASSES[r.hard.ecls].label)}</span> ${r.hard.why === 'refutation' ? `${rel ? 'hard-to-find' : 'engine-only'} refutation` : `${rel ? 'hard-to-find' : 'engine-only'} better move${r.bestSan ? `: ${esc(r.bestSan)}` : ''}`}</span></div>`).join('')}</div></div>` : ''}
     <button class="btn" data-sum="game">Full game report ▸</button>
     <div class="muted small">${esc(a.engine)} · depth ${a.depth} · analyzed ${fmtDate(a.analyzedAt, true)}. ${!human || S.settings.reviewStyle === 'engine' ? '' : rel ? 'Moves are judged <b>relative to the players\' ratings</b>: an error counts less when the better move or the punishment is something players at that rating rarely find (Maia, a network trained on human games). ' : `Moves are judged <b>objectively</b>: the engine's verdict, except for lines that need a move even ${REF_ELO}-rated players play less than 1 time in 100 (Maia, a network trained on human games). `}Accuracy uses the lichess formula; estimated Elo uses Chesskit's open-source formula (ACPL relative to the player's rating).</div>

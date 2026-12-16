@@ -70,7 +70,7 @@ for (const f of files) {
     const ok = !t || t === r.cls;
     if (t) { stats[t] = stats[t] || { n: 0, ok: 0 }; stats[t].n++; if (ok) stats[t].ok++; }
     if (!t && special(r.cls)) { stats['extra ' + r.cls] = stats['extra ' + r.cls] || { n: 0, ok: 0 }; stats['extra ' + r.cls].n++; }
-    const tag = r.tricky ? ' [tricky]' : '';
+    const tag = r.trick ? ` [tricky: ${r.trick}]` : '';
     const why = r.cls === 'brilliant' || t === 'brilliant' ? `  (${r.cls === 'brilliant' ? 'brilliant' : 'not brilliant'})` : '';
     console.log(`  ${t ? (ok ? 'ok  ' : 'FAIL') : '    '} ${String(Math.floor(i / 2) + 1).padStart(3)}${m.color === 'w' ? '. ' : '...'}${m.san.padEnd(7)} ours ${r.cls.padEnd(10)} chess.com ${(t || '–').padEnd(10)} win ${r.bestWin.toFixed(0)}→${r.playedWin.toFixed(0)}${tag}${why}${(t === 'brilliant' || t === 'great') && r.cls !== t && r.dbg ? '  [' + [r.dbg.b && 'B: ' + r.dbg.b, r.dbg.g && 'G: ' + r.dbg.g].filter(Boolean).join(' · ') + ']' : ''}`);
   });

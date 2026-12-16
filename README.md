@@ -69,17 +69,15 @@ back them up.
 **Review** (per game)
 - Accuracy % per player, estimated Elo for the game, average centipawn loss, accuracy by game phase.
 - Every move classified: **Brilliant !!, Great !, Best ★, Excellent, Good, Book, Inaccuracy ?!, Mistake ?, Miss ✕, Blunder ??, Forced**.
-- **Trickiness** (purple, ⚡): how hard a position is to survive *for a player at that rating*. A position is tricky
-  when only one or two moves hold it, everything else people play loses real ground, and players at this level
-  rarely find the holding move(s) (Maia's move probabilities at their rating). The engine may well call it equal.
+- **Trickiness**: how hard a position is to survive *for a player at that rating*. A position is tricky when only
+  one or two moves hold it, everything else people play loses real ground, and players at this level rarely find the
+  holding move(s) (Maia's move probabilities at their rating). The engine may well call it equal.
   - A thin purple **trickiness bar** next to the eval bar, split in half: the top half belongs to the player at the
     top of the board, the bottom half to the one at the bottom, each filling from its own end toward the middle. The
-    side to move's half shows trickiness now, the other half the other player's at their last move. Hover for which moves hold and how often they're found.
-  - A move that hands the opponent a position of trickiness 60+ without costing the mover anything gets the
-    **tricky** tag (⚡ in the move list, with an explanation under the move). It's meant to be rare — about one every
-    few games.
-  - In the game summary, per player: **tricky** (average trickiness of the positions they handed the opponent),
-    **faced** (of their own positions) and the number of tricky moves, plus a *Tricky moves* list.
+    side to move's half shows trickiness now, the other half the other player's at their last move. Hover for which
+    moves hold and how often they're found.
+  - The **move explanations** use it as part of the why: "You put Black in a tricky position: only Nd5 or c4 hold…",
+    "You were in a tricky position: only Nf4 held… — you found it", or "…Ke8 wasn't one of them".
 - **Move judgement** — three styles (Settings → *Move judgement*, or the *Re-analyze…* dialog). Every analysis keeps
   what all three need, so switching is instant (a re-score, no new engine work), and the explanations are written the
   same way in all three; only the verdicts differ.
@@ -163,7 +161,7 @@ back them up.
 
 **Library**
 - Filter by time control (bullet/blitz/rapid/classical/daily), period (last 7/30/90/365 days), result, colour, search,
-  and by move type: only games where you played a **Brilliant**, **Great**, **Blunder**, **Miss** or **⚡ Tricky** move. The
+  and by move type: only games where you played a **Brilliant**, **Great**, **Blunder** or **Miss** move. The
   *Highlights* column shows your !! and ! moves — click one to jump straight to it.
 - Click any column header to sort (click again to reverse): date, opponent rating, result, type, opening, moves,
   accuracy, opponent accuracy, estimated Elo, blunders. Tick games (Shift-click for a range) to analyze, export or delete just those.
@@ -299,8 +297,8 @@ The app asks the browser to keep it persistent, but clearing site data, a differ
   rules live in `js/special.js`; `node tests/classify.mjs` checks them against a set of famous sacrifices, rule
   cases and lichess puzzles (only-move positions), `node tests/review-parity.mjs` checks whole games against
   chess.com's own labels (exported PGNs from chess.com's Game Review carry them; drop more into
-  `tests/fixtures/chesscom-reviewed/`), `node tests/tricky-sample.mjs games.pgn` reports how often moves are tagged
-  tricky, and `node tests/calibrate.mjs` compares accuracies with chess.com's
+  `tests/fixtures/chesscom-reviewed/`), `node tests/tricky-sample.mjs games.pgn` reports how often the explanations
+  mention trickiness, and `node tests/calibrate.mjs` compares accuracies with chess.com's
   on real games from its public API (which has no per-move labels).
 - **Accuracy** uses the published lichess formula (win-probability loss per move, volatility-weighted).
   chess.com's CAPS formula is private, so expect differences of a few points either way.

@@ -3,13 +3,13 @@ import { Chess } from '../vendor/chess.js';
 import { fromEngine, winFor, winW, cpW, moveAccuracy, gameAccuracy, estimateElo, chesskitAcpl } from './evals.js';
 import { isBook, identifyOpening, loadOpenings, openingAt } from './openings.js';
 import { moveMotifs, parseFen, pieceMaterial, VAL } from './tactics.js';
-import { explainMove } from './coach.js';
+import { explainMove, person } from './coach.js';
 import { practical } from './practical.js';
 import { brilliantCheck, greatCheck } from './special.js';
-import { gameTrickiness, TRICKY_MOVE } from './tricky.js';
+import { gameTrickiness, trickyNote } from './tricky.js';
 import { reviewElo } from './maia.js';
 
-export const REVIEW_VERSION = 22; // 22: trickiness
+export const REVIEW_VERSION = 23; // 22: trickiness; 23: trickiness in the explanations instead of a tag
 const BAD_OR_OK = new Set(['excellent', 'good', 'inaccuracy', 'mistake']);
 const SEVERITY = { excellent: 0, good: 1, inaccuracy: 2, mistake: 3, miss: 3, blunder: 4 };
 
@@ -194,9 +194,6 @@ export function buildReview(game, positions, depth, { offset = 0, noSpoiler = fa
     if (oV !== eV || rV !== eV) rec.v = { e: eV, o: oV, r: rV, ol: +(Hobj ? Hobj.loss : loss).toFixed(1), rl: +(Hrel ? Hrel.loss : loss).toFixed(1) };
     if (hard) rec.hard = hard;
     if (debug) rec.dbg = dbg;
-    // tricky: the move hands the opponent a position only one or two hard-to-find moves hold, at no cost to the mover
-    const T = trick[i + 1];
-    if (T && T.t >= TRICKY_MOVE && !book && loss < 5 && !['inaccuracy', 'mistake', 'blunder', 'miss'].includes(cls)) rec.tricky = T.t;
     if (H) {
       rec.pPlayed = H.pPlayed;
       if (H.pBest != null) rec.pBest = H.pBest;
@@ -206,6 +203,13 @@ export function buildReview(game, positions, depth, { offset = 0, noSpoiler = fa
       H, hard,
     });
     rec.comment = ex.text;
+    // trickiness as part of the why: the move handed the opponent a tricky position (at no cost to the mover), or the
+    // mover faced one and found — or missed — the way out
+    const tn = book ? null : trickyNote({
+      move: m, T0: trick[i], T1: trick[i + 1], who: (c) => person(game, c),
+      ok: loss < 5 && !['inaccuracy', 'mistake', 'blunder', 'miss'].includes(cls),
+    });
+    if (tn) { rec.comment = `${rec.comment} ${tn.text}`; rec.trick = tn.kind; }
     rec.bestSan = ex.bestSan;
     rec.bestLine = ex.bestLine;
     rec.replyLine = ex.replyLine;
@@ -236,16 +240,7 @@ export function buildReview(game, positions, depth, { offset = 0, noSpoiler = fa
       if (xs.length) phases[ph] = xs.reduce((s, r) => s + r.acc, 0) / xs.length;
     }
     const accuracy = acc[c] == null ? null : +acc[c].toFixed(1);
-    // trickiness set for the opponent (positions after this player's moves) and faced (positions before them)
-    const after = [], before = [];
-    game.moves.forEach((m, i) => {
-      if (m.color !== c || moves[i].cls === 'book') return;
-      if (trick[i + 1]) after.push(trick[i + 1].t);
-      if (trick[i]) before.push(trick[i].t);
-    });
-    const avg = (xs) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
-    const tricky = { set: avg(after), faced: avg(before), moves: mine.filter((r) => r.tricky).length };
-    summary[c] = { tricky, accuracy, acpl: ckAcpl[c] == null ? Math.round(acpl) : Math.round(ckAcpl[c]), counts, phases, moves: mine.length, estElo: null };
+    summary[c] = { accuracy, acpl: ckAcpl[c] == null ? Math.round(acpl) : Math.round(ckAcpl[c]), counts, phases, moves: mine.length, estElo: null };
   }
   // estimated Elo: Chesskit's formula, anchored on the player's own rating (opponent's if missing)
   for (const c of ['w', 'b']) {

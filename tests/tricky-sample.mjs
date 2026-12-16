@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Trickiness calibration: runs the full human-aware review (Stockfish + Maia, the same pipeline as the browser) on
-// every game of a multi-game PGN and reports how often moves get the "tricky" tag and what the per-player
-// trickiness numbers look like. Raw review data is cached under tests/.cache/ so thresholds can be re-tuned with no
+// every game of a multi-game PGN and reports how often the move explanations mention a tricky position (a move
+// that set one for the opponent, or one the mover faced and found / missed the way out of), with --list the sentences. Raw review data is cached under tests/.cache/ so thresholds can be re-tuned with no
 // engine (re-running is then only the classification step).
 //
 //   node tests/tricky-sample.mjs games.pgn [--depth 12] [--list]
@@ -33,6 +33,7 @@ const pool = new NodePool({});
 let nMoves = 0, nTricky = 0;
 const hist = new Array(11).fill(0);
 const rows = [], specials = [];
+const kinds = {};
 for (const pgn of pgns) {
   const game = gameFromPgn(pgn);
   game.source = /chess\.com/i.test(pgn) ? 'chesscom' : 'lichess';
@@ -50,16 +51,17 @@ for (const pgn of pgns) {
   const rev = buildReview(game, positions, depth);
   const tr = rev.trick || [];
   for (const T of tr) if (T) hist[Math.min(10, Math.floor(T.t / 10))]++;
-  const tricky = rev.moves.map((r, i) => ({ r, i })).filter(({ r }) => r.tricky);
+  const tricky = rev.moves.map((r, i) => ({ r, i })).filter(({ r }) => r.trick);
+  for (const { r } of tricky) for (const k of r.trick.split('+')) kinds[k] = (kinds[k] || 0) + 1;
   for (const [i, r] of rev.moves.entries()) if (r.cls === 'brilliant' || r.cls === 'great') specials.push(`${r.cls.padEnd(9)} ${game.moves[i].color === 'w' ? game.whiteElo : game.blackElo} ${Math.floor(i / 2) + 1}${game.moves[i].color === 'w' ? '.' : '...'}${game.moves[i].san}  win ${r.bestWin.toFixed(0)}→${r.playedWin.toFixed(0)}  ${game.moves[i].before}`);
   nMoves += rev.moves.length; nTricky += tricky.length;
   const s = rev.summary;
-  rows.push(`${String(game.whiteElo).padStart(4)}-${String(game.blackElo).padEnd(4)} ${String(game.moves.length).padStart(3)} plies  tricky W ${s.w.tricky.set}/${s.w.tricky.faced} (${s.w.tricky.moves})  B ${s.b.tricky.set}/${s.b.tricky.faced} (${s.b.tricky.moves})` +
-    (args.includes('--list') ? tricky.map(({ r, i }) => `\n    ${Math.floor(i / 2) + 1}${game.moves[i].color === 'w' ? '.' : '...'}${game.moves[i].san} t=${r.tricky} hold ${tr[i + 1].hold.join('/')} p=${tr[i + 1].p} stake ${tr[i + 1].s}  ${game.moves[i].after}`).join('') : ''));
+  rows.push(`${String(game.whiteElo).padStart(4)}-${String(game.blackElo).padEnd(4)} ${String(game.moves.length).padStart(3)} plies  tricky mentions ${tricky.length}` +
+    (args.includes('--list') ? tricky.map(({ r, i }) => `\n    ${Math.floor(i / 2) + 1}${game.moves[i].color === 'w' ? '.' : '...'}${game.moves[i].san} [${r.trick}] ${r.comment.slice(r.comment.search(/(You|White|Black) (was|were|put)[^.]*tricky/))}`).join('') : ''));
   console.error(`${rows.length}/${pgns.length}`);
 }
 pool.close();
 console.log(rows.join('\n'));
-console.log(`\n${pgns.length} games, ${nMoves} moves: ${nTricky} tricky (${(nTricky / pgns.length).toFixed(2)} per game, ${(100 * nTricky / nMoves).toFixed(1)}% of moves)`);
+console.log(`\n${pgns.length} games, ${nMoves} moves: ${nTricky} explanations mention trickiness (${(nTricky / pgns.length).toFixed(2)} per game) — ${Object.entries(kinds).map(([k, v]) => `${k} ${v}`).join(', ')}`);
 console.log(`\nbrilliant / great (${specials.filter((x) => x.startsWith('brilliant')).length} / ${specials.filter((x) => x.startsWith('great')).length}):\n  ` + specials.join('\n  '));
 console.log('position trickiness histogram (0-9, 10-19, …, 100):', hist.join(' '));

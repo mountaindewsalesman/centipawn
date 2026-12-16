@@ -2,20 +2,21 @@
 //
 // A position is tricky when only one or two moves hold it (everything else loses real ground), and those moves
 // are ones players at this rating rarely find — Maia's move probabilities at the player's rating say how often.
-// The engine may well call it equal; the point is that a human is likely to go wrong. A move that hands the
-// opponent such a position (without costing the mover anything) is a "tricky" move.
+// The engine may well call it equal; the point is that a human is likely to go wrong. The move explanations say so
+// when a move hands the opponent such a position, or when a player faced one and found (or missed) the way out.
 //
 // Pure functions of the stored review data: the engine lines (P.lines), the played move's result (the next
 // position's eval), and the human data from human.js (h.p: Maia policy at the mover's rating; h.t: engine evals of
 // the popular moves the engine lines didn't cover; h.x.alt: the same for flagged moves).
+import { Chess } from '../vendor/chess.js';
 import { winFor } from './evals.js';
 
 /** a move within this many win% of the best one still "holds" the position */
 export const HOLD = 10;
 /** what missing every holding move costs, in win%, for full trickiness (less is scaled down) */
 const FULL_STAKE = 35;
-/** a move that hands the opponent a position at least this tricky (0–100) is tagged "tricky" */
-export const TRICKY_MOVE = 60;
+/** from this trickiness (0–100) on, a position is called tricky in the move explanations */
+export const TRICKY = 60;
 /** moves trimmed from a stored policy were below ~1% */
 const UNLISTED = 0.003;
 
@@ -59,4 +60,34 @@ export function gameTrickiness(game, positions) {
     const Q = positions[i + 1];
     return trickiness(P, fens[i], m && Q ? { uci: m.uci, eval: Q.eval } : null);
   });
+}
+
+const sanOf = (fen, u) => { try { return new Chess(fen).move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san; } catch { return null; } };
+const orList = (xs) => (xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' or ' + xs[xs.length - 1]);
+const pctText = (p) => (p < 0.01 ? 'less than 1% of the time' : `about ${Math.round(p * 100)}% of the time`);
+
+/**
+ * Sentences for a move's explanation. who(color) → { subj, Subj, poss, obj } (coach.js person). T0 / T1: trickiness
+ * of the position before / after the move. ok: the move itself wasn't an error. Returns { text, kind } or null —
+ * kind: 'set' (handed the opponent a tricky position), 'found' / 'missed' (faced one).
+ */
+export function trickyNote({ move, T0, T1, ok, who }) {
+  const me = who(move.color), them = who(move.color === 'w' ? 'b' : 'w');
+  const was = (x) => (x.subj === 'you' ? 'were' : 'was');
+  const out = [], kinds = [];
+  if (T0 && T0.t >= TRICKY && T0.hold.length) {
+    const sans = T0.hold.map((u) => sanOf(move.before, u)).filter(Boolean);
+    const one = sans.length === 1;
+    const found = T0.hold.includes(move.uci);
+    out.push(`${me.Subj} ${was(me)} in a tricky position: only ${orList(sans)} held, and players at ${me.poss} level find ${one ? 'it' : 'one of them'} ${pctText(T0.pHold)}` +
+      (found ? ` — ${me.subj} found ${one ? 'it' : 'one'}.` : `. ${move.san} wasn't ${one ? 'it' : 'one of them'}.`));
+    kinds.push(found ? 'found' : 'missed');
+  }
+  if (ok && T1 && T1.t >= TRICKY && T1.hold.length) {
+    const sans = T1.hold.map((u) => sanOf(move.after, u)).filter(Boolean);
+    const one = sans.length === 1;
+    out.push(`${me.Subj} put ${them.obj} in a tricky position: only ${orList(sans)} hold${one ? 's' : ''} for ${them.obj}, and players at ${them.poss} level find ${one ? 'it' : 'one of them'} ${pctText(T1.pHold)}.`);
+    kinds.push('set');
+  }
+  return out.length ? { text: out.join(' '), kind: kinds.join('+') } : null;
 }
