@@ -38,3 +38,9 @@ export function badgeSvg(cls, size = 18) {
   }
   return `<svg class="badge" width="${size}" height="${size}" viewBox="0 0 20 20" aria-label="${c.label}"><circle cx="10" cy="10" r="9.5" fill="${c.color}"/>${inner}</svg>`;
 }
+
+/** the "tricky move" mark (not a class: a tag a move gets on top of its class) */
+export const TRICKY_COLOR = '#a06ee0';
+export function trickSvg(size = 13) {
+  return `<svg class="trick-ico" width="${size}" height="${size}" viewBox="0 0 20 20" aria-label="Tricky"><circle cx="10" cy="10" r="9.5" fill="${TRICKY_COLOR}"/><path d="M11.6 3.8 6.4 11h3.4l-1.4 5.2L13.6 9h-3.4z" fill="#fff"/></svg>`;
+}

@@ -527,7 +527,7 @@ a.line-link b { color: inherit; }
 .hl-cell { white-space: nowrap; }
 .hl { background: none; border: 0; padding: 2px 3px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; color: var(--text-2); font-size: 11px; font-weight: 700; }
 .hl:hover { background: var(--btn-h); }
-.seg .has-b.on { color: #3fd6cf; } .seg .has-g.on { color: #9cc1e3; } .seg .has-x.on { color: #ff7b6e; } .seg .has-m.on { color: #ff9a90; }
+.seg .has-b.on { color: #3fd6cf; } .seg .has-g.on { color: #9cc1e3; } .seg .has-x.on { color: #ff7b6e; } .seg .has-m.on { color: #ff9a90; } .seg .has-t.on { color: #c39cf2; }
 
 /* practice tab */
 .practice { display: grid; grid-template-columns: minmax(0, auto) minmax(340px, 460px); gap: 20px; justify-content: center; align-items: start; }
@@ -1183,11 +1183,12 @@ dialog.shot-dlg { width: min(940px, 96vw); max-height: 96vh; }
 }
 
 /* trickiness */
-.trickbars { display: flex; gap: 3px; flex: none; margin-left: -4px; }
-.trickbars .tb { width: 9px; background: #2a3142; border-radius: 4px; position: relative; overflow: hidden; opacity: .75; }
+.trickbars { display: flex; flex-direction: column; gap: 3px; flex: none; width: 9px; margin-left: -4px; }
+.trickbars .tb { flex: 1; background: #2a3142; border-radius: 4px; position: relative; overflow: hidden; opacity: .75; }
 .trickbars .tb.tomove { opacity: 1; }
-.trickbars .tb i { position: absolute; left: 0; right: 0; bottom: 0; background: #a06ee0; transition: height .35s ease; }
-.trickbars .tb span { position: absolute; left: 0; right: 0; top: 2px; text-align: center; font-size: 8px; line-height: 1; color: #cfd6e4; }
+.trickbars .tb i { position: absolute; left: 0; right: 0; background: #a06ee0; transition: height .35s ease; }
+.trickbars .tb:first-child i { top: 0; }
+.trickbars .tb:last-child i { bottom: 0; }
 .mv-trick { display: inline-flex; margin-left: 3px; vertical-align: -2px; }
 .trick-ico { flex: none; vertical-align: -2px; }
 .trick-note { margin-top: 6px; padding: 6px 8px; border-left: 3px solid #a06ee0; background: rgba(160, 110, 224, .08); border-radius: 4px; font-size: 13px; }

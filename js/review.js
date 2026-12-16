@@ -3,7 +3,7 @@ import { Chess } from '../vendor/chess.js';
 import { S, $, $$, esc, toast, on, emit, colorOf, youColorOf, isMe, fmtDate, fmtClock, fmtSpent, fmtTc, accColor, playSound, playMoveSound, saveSettings, TC_ICON } from './state.js';
 import { Board } from './board.js';
 import { EvalGraph } from './graph.js';
-import { CLASSES, ORDER, BAD, KEY, badgeSvg } from './classes.js';
+import { CLASSES, ORDER, BAD, KEY, badgeSvg, trickSvg } from './classes.js';
 import { winW, winFor, formatEval } from './evals.js';
 import { positionOverlays, parseFen, sqName } from './tactics.js';
 import { buildReview, terminalEval, judgeMove } from './analyzer.js';
@@ -814,14 +814,15 @@ function renderTrickBars() {
   const at = (j) => (j >= 0 && a.trick[j] ? a.trick[j].t : 0);
   const val = { [toMove]: at(k), [toMove === 'w' ? 'b' : 'w']: at(k - 1) };
   const flipped = board.orientation === 'b';
-  // the bottom player's bar sits next to the board, like the eval bar's side
-  const order = flipped ? ['b', 'w'] : ['w', 'b'];
+  // one column: the top half is the player at the top of the board, the bottom half the one at the bottom, each
+  // filling from its own edge toward the middle
+  const order = flipped ? ['w', 'b'] : ['b', 'w'];
   box.innerHTML = order.map((c) => {
     const v = val[c], j = c === toMove ? k : k - 1;
     const name = c === 'w' ? 'White' : 'Black';
     const why = v > 0 && j >= 0 ? trickSentence(g, a, j).replace(/<[^>]+>/g, '') : '';
     const tip = `Trickiness for ${name}: ${v}/100${c === toMove ? ' (to move)' : ' (their last move)'}. ${why || 'Several moves hold, or the ones that hold are easy to find at this level.'}`;
-    return `<div class="tb ${c} ${c === toMove ? 'tomove' : ''}" title="${esc(tip)}"><i style="height:${Math.max(0, Math.min(100, v))}%"></i><span>${c === 'w' ? '○' : '●'}</span></div>`;
+    return `<div class="tb ${c} ${c === toMove ? 'tomove' : ''}" title="${esc(tip)}"><i style="height:${Math.max(0, Math.min(100, v))}%"></i></div>`;
   }).join('');
 }
 
@@ -1350,7 +1351,7 @@ const badgeFor = (r) => (!r ? '<span class="mv-b"></span>'
   : `<span class="mv-b">${badgeSvg(r.cls, QUIET.includes(r.cls) ? 11 : 15)}</span>`);
 /** small ⚙ after a move the engine alone would call an error */
 const hardMark = (r) => (r && r.hard ? `<span class="mv-hard" title="A pure engine review calls this ${esc(CLASSES[r.hard.ecls].label.toLowerCase())}, but the line behind it ${r.hard.mode === 'relative' ? 'is rarely found at this level' : `needs a move even ${REF_ELO}-rated players practically never play`}">${ENGINE_ICON}</span>` : '');
-const TRICK_ICON = '<svg class="trick-ico" width="13" height="13" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9.5" fill="#a06ee0"/><path d="M11.6 3.8 6.4 11h3.4l-1.4 5.2L13.6 9h-3.4z" fill="#fff"/></svg>';
+const TRICK_ICON = trickSvg(13);
 /** the moves that hold a tricky position, as SAN */
 function holdSans(fen, hold) {
   return (hold || []).map((u) => { try { return new Chess(fen).move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san; } catch { return null; } }).filter(Boolean);

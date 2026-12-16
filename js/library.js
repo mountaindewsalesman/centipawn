@@ -9,7 +9,7 @@ import { enqueue, isQueued, jobState } from './jobs.js';
 import { hasHuman } from './human.js';
 import { rescoreStale } from './rescore.js';
 import { identifyOpening } from './openings.js';
-import { badgeSvg } from './classes.js';
+import { badgeSvg, trickSvg } from './classes.js';
 import { openBoard } from './review.js';
 import { histChart, seriesChart, medianOf } from './graph.js';
 
@@ -71,7 +71,8 @@ export function myMovesOf(g, cls) {
   if (!g.analysis) return [];
   const me = colorOf(g);
   const out = [];
-  (g.analysis.moves || []).forEach((r, i) => { if (r && r.cls === cls && (!me || g.moves[i].color === me)) out.push(i); });
+  // 'tricky' is a tag on top of a move's class, not a class
+  (g.analysis.moves || []).forEach((r, i) => { if (r && (cls === 'tricky' ? r.tricky : r.cls === cls) && (!me || g.moves[i].color === me)) out.push(i); });
   return out;
 }
 
@@ -121,7 +122,7 @@ const COLUMNS = [
   { key: 'acpl', label: 'ACPL', value: myAcpl, dir: 'asc', cls: 'num', title: 'Average centipawn loss of the main player — lower is better' },
   { key: 'oacc', label: 'Opp. acc.', value: oppAcc, dir: 'desc', cls: 'num hide-sm c-p3' },
   { key: 'elo', label: 'Est. Elo', value: myElo, dir: 'desc', cls: 'num c-p7', title: 'Estimated Elo of the main player for this game (Chesskit formula: ACPL compared with what is typical at their rating)' },
-  { key: 'highlights', label: 'Highlights', value: (g) => (g.analysis ? myMovesOf(g, 'brilliant').length * 100 + myMovesOf(g, 'great').length : null), dir: 'desc', cls: 'c-p5', title: 'The main player\'s brilliant (!!) and great (!) moves — click one to jump to it' },
+  { key: 'highlights', label: 'Highlights', value: (g) => (g.analysis ? myMovesOf(g, 'brilliant').length * 100 + myMovesOf(g, 'great').length + myMovesOf(g, 'tricky').length * 0.5 : null), dir: 'desc', cls: 'c-p5', title: 'The main player\'s brilliant (!!), great (!) and tricky (⚡) moves — click one to jump to it' },
   { key: 'blunders', label: 'Blunders', value: (g) => (g.analysis ? myBlunders(g) : null), dir: 'desc', cls: 'num hide-sm c-p1', title: 'Blunders + misses' },
 ];
 
@@ -256,10 +257,10 @@ const fitSoon = () => { if (!fitQueued) { fitQueued = true; requestAnimationFram
 
 function highlights(g) {
   if (!g.analysis) return '';
-  return ['brilliant', 'great'].map((cls) => {
+  return ['brilliant', 'great', 'tricky'].map((cls) => {
     const idx = myMovesOf(g, cls);
     if (!idx.length) return '';
-    return `<button class="hl" data-jump="${idx[0] + 1}" title="${idx.length} ${cls} move${idx.length > 1 ? 's' : ''}: ${idx.map((i) => esc(g.moves[i].san)).join(', ')} — click to jump to the first">${badgeSvg(cls, 16)}${idx.length > 1 ? `<span>×${idx.length}</span>` : ''}</button>`;
+    return `<button class="hl" data-jump="${idx[0] + 1}" title="${idx.length} ${cls} move${idx.length > 1 ? 's' : ''}: ${idx.map((i) => esc(g.moves[i].san)).join(', ')} — click to jump to the first">${cls === 'tricky' ? trickSvg(16) : badgeSvg(cls, 16)}${idx.length > 1 ? `<span>×${idx.length}</span>` : ''}</button>`;
   }).join('');
 }
 

@@ -72,8 +72,9 @@ back them up.
 - **Trickiness** (purple, ⚡): how hard a position is to survive *for a player at that rating*. A position is tricky
   when only one or two moves hold it, everything else people play loses real ground, and players at this level
   rarely find the holding move(s) (Maia's move probabilities at their rating). The engine may well call it equal.
-  - Two thin purple **trickiness bars** next to the eval bar: the side to move's trickiness now, and the other
-    player's at their last move. Hover for which moves hold and how often they're found.
+  - A thin purple **trickiness bar** next to the eval bar, split in half: the top half belongs to the player at the
+    top of the board, the bottom half to the one at the bottom, each filling from its own end toward the middle. The
+    side to move's half shows trickiness now, the other half the other player's at their last move. Hover for which moves hold and how often they're found.
   - A move that hands the opponent a position of trickiness 60+ without costing the mover anything gets the
     **tricky** tag (⚡ in the move list, with an explanation under the move). It's meant to be rare — about one every
     few games.
@@ -162,7 +163,7 @@ back them up.
 
 **Library**
 - Filter by time control (bullet/blitz/rapid/classical/daily), period (last 7/30/90/365 days), result, colour, search,
-  and by move type: only games where you played a **Brilliant**, **Great**, **Blunder** or **Miss** move. The
+  and by move type: only games where you played a **Brilliant**, **Great**, **Blunder**, **Miss** or **⚡ Tricky** move. The
   *Highlights* column shows your !! and ! moves — click one to jump straight to it.
 - Click any column header to sort (click again to reverse): date, opponent rating, result, type, opening, moves,
   accuracy, opponent accuracy, estimated Elo, blunders. Tick games (Shift-click for a range) to analyze, export or delete just those.
