@@ -5,14 +5,11 @@ import { isBook, identifyOpening, loadOpenings, openingAt } from './openings.js'
 import { moveMotifs, parseFen, pieceMaterial } from './tactics.js';
 import { explainMove, person } from './coach.js';
 import { practical } from './practical.js';
-import { brilliantCheck, greatCheck } from './special.js';
+import { sacrificeCheck, alternativeWin } from './special.js';
+import { grade, labelMove } from './labels.js';
 import { gameTrickiness, trickyNote } from './tricky.js';
 
-export const REVIEW_VERSION = 24; // 24: labels fitted on 31 chess.com-reviewed games; 22: trickiness; 23: trickiness in the explanations instead of a tag
-const BAD_OR_OK = new Set(['excellent', 'good', 'inaccuracy', 'mistake']);
-const ERRORS = new Set(['mistake', 'blunder', 'miss']);
-/** most a move may lose (win %) and still be Excellent */
-const EXCELLENT_MAX = 3;
+export const REVIEW_VERSION = 25; // 24–25: labels fitted on chess.com-reviewed games (labels.js); 22: trickiness; 23: trickiness in the explanations instead of a tag
 const SEVERITY = { excellent: 0, good: 1, inaccuracy: 2, mistake: 3, miss: 3, blunder: 4 };
 
 export function terminalEval(fen) {
@@ -132,52 +129,34 @@ export function buildReview(game, positions, depth, { offset = 0, noSpoiler = fa
     const ploss = useH ? H.loss : loss;
     const motifs = moveMotifs(m.before, m.uci);
     const prevCls = i > 0 ? moves[i - 1].cls : null;
-    const afterError = i > 0 ? ERRORS.has(prevCls) : null;
-    const bestMotifs = afterError && !isBest && bestUci ? moveMotifs(m.before, bestUci) : null;
-    const missedMaterial = !!(bestMotifs && bestMotifs.captureNet >= 2);
     const winBefore = winFor(P.eval, color);
-    const baseCls = (L) => (legalCount === 1 ? 'forced' : book ? 'book' : isBest ? 'best'
-      : L < EXCELLENT_MAX ? 'excellent' : L < 5 ? 'good' : L < 10 ? 'inaccuracy' : L < 20 ? 'mistake' : 'blunder');
-    // walking into a forced mate the best move avoided is always serious, even in a bad position — unless (human-aware)
-    // the mate isn't something a human would find (by the style's standard)
-    const mateVs = (e) => e && e.mate !== undefined && e.mate !== 0 && (e.mate > 0) !== (color === 'w');
-    const grade = (L, strict, Hx = H) => {
-      let c = baseCls(L);
-      if (!isBest && mateVs(playedEval) && !mateVs(bestEval) && BAD_OR_OK.has(c) && (strict || Hx.mateObvious)) {
-        // (in a lost position a quick mate is a mistake, a distant one changes nothing)
-        if (bestWin > 25) c = 'blunder';
-        else if (Math.abs(playedEval.mate) <= 3) c = 'mistake';
-      }
-      // Miss: the opponent's error goes unpunished (and the move isn't simply a losing one, unless what it missed was
-      // material), or a forced mate is let go while staying in the game
-      if (c === 'mistake' || c === 'blunder') {
-        const mateAvail = bestEval.mate !== undefined && (bestEval.mate > 0) === (color === 'w');
-        if (afterError ? playedWin >= 35 || missedMaterial : mateAvail && playedWin >= 30) c = 'miss';
-      }
-      return c;
-    };
-    let cls = grade(ploss, !useH);
-    const ecls = useH ? grade(loss, true) : cls; // what a pure engine review would say
 
-    // brilliant / great. Relative style: not for a move most players at this rating would play anyway — and a clearly
-    // best move few of them find is "great" too.
-    const pOwn = style === 'relative' && H ? H.pPlayed : null;
-    const dbg = {};
-    const bc = brilliantCheck({ fen: m.before, uci: m.uci, color, P, Q, cls, loss, playedWin, winBefore, motifs, pOwn });
-    if (bc.ok) cls = 'brilliant';
-    else {
-      if (debug && motifs && motifs.sacrifice) dbg.b = bc.why;
-      const prev = game.moves[i - 1];
-      const gc = greatCheck({
-        color, P, Q, cls, bestWin, playedWin, legalCount, afterError, pOwn,
-        recapture: !!(prev && prev.captured && prev.to === m.to),
-        winsBack: !!(prev && prev.captured && m.captured),
-        freeMaterial: !!(motifs && motifs.captureNet >= 2),
-        queenPromo: m.uci.length > 4 && m.uci[4] === 'q',
-      });
-      if (gc.ok) cls = 'great';
-      else if (debug) dbg.g = gc.why;
-    }
+    // the label (labels.js), from the facts about the move
+    const mateVs = (e) => e.mate !== undefined && winFor(e, color) === 0;
+    const second = P.lines[1] ? P.lines[1].eval : null;
+    const prev = game.moves[i - 1];
+    const bestMotifs = !isBest && bestUci ? moveMotifs(m.before, bestUci) : null;
+    const facts = {
+      legal: legalCount, book, isBest, loss, bestWin, playedWin,
+      secondWin: second ? winFor(second, color) : null,
+      altWin: alternativeWin(P, m.uci, color) ?? winBefore,
+      allowsMate: mateVs(playedEval) && !mateVs(bestEval) && playedEval.mate ? Math.abs(playedEval.mate) : 0,
+      hadMate: bestEval.mate !== undefined && bestWin === 100,
+      bestGain: (bestMotifs && bestMotifs.captureNet) || 0,
+      mates: playedEval.mate === 0,
+      recapture: !!(prev && prev.captured && prev.to === m.to),
+      winsBack: !!(prev && prev.captured && m.captured),
+      free: !!(motifs && motifs.captureNet >= 2),
+      queenPromo: m.uci[4] === 'q',
+      sacrifice: sacrificeCheck({ fen: m.before, uci: m.uci, color, P, Q, motifs }),
+      // relative style: Great and Brilliant aren't for a move most players at this rating would play anyway
+      pOwn: style === 'relative' && H ? H.pPlayed : null,
+    };
+    // the engine's judgement, and each review style's: how much of the loss counts, and whether an allowed mate does
+    const judgedBy = (Hx) => (Hx && Hx.judged ? { soft: loss ? Hx.loss / loss : 1, mateCounts: !!Hx.mateObvious } : {});
+    const judged = useH ? judgedBy(H) : {};
+    const { cls, why } = labelMove(facts, prevCls, judged);
+    const ecls = grade(facts, prevCls); // what a pure engine review would say
 
     // clock / time spent
     let timeSpent = null;
@@ -195,11 +174,11 @@ export function buildReview(game, positions, depth, { offset = 0, noSpoiler = fa
     const hard = useH && SEVERITY[ecls] >= 2 && (SEVERITY[cls] ?? 0) < SEVERITY[ecls] ? { ecls, why: H.why || (H.refute && H.refute.eo ? 'refutation' : 'hidden'), mode: H.mode } : null;
     if (useH) rec.ploss = +ploss.toFixed(2);
     // what each judgement style says about the move (for the "In depth" breakdown), when they don't all agree
-    const eV = useH ? ecls : grade(loss, true);
-    const oV = Hobj && Hobj.judged ? grade(Hobj.loss, false, Hobj) : eV, rV = Hrel && Hrel.judged ? grade(Hrel.loss, false, Hrel) : eV;
+    const eV = ecls;
+    const oV = Hobj && Hobj.judged ? grade(facts, prevCls, judgedBy(Hobj)) : eV, rV = Hrel && Hrel.judged ? grade(facts, prevCls, judgedBy(Hrel)) : eV;
     if (oV !== eV || rV !== eV) rec.v = { e: eV, o: oV, r: rV, ol: +(Hobj ? Hobj.loss : loss).toFixed(1), rl: +(Hrel ? Hrel.loss : loss).toFixed(1) };
     if (hard) rec.hard = hard;
-    if (debug) rec.dbg = dbg;
+    if (debug) Object.assign(rec, { dbg: why, facts, judged });
     if (H) {
       rec.pPlayed = H.pPlayed;
       if (H.pBest != null) rec.pBest = H.pBest;

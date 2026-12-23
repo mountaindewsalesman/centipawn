@@ -306,7 +306,8 @@ The app asks the browser to keep it persistent, but clearing site data, a differ
 ## Notes on the numbers
 
 - **Labels** follow chess.com's published rules. Best/Excellent/Good/Inaccuracy/Mistake/Blunder: winning chances
-  (expected points) lost — under 3 · 3–5 · 5–10 · 10–20 · 20 or more. **Miss**: a mistake or blunder that lets the
+  (expected points) lost — under 3 · 3–5 · 5–10 · 10–23 · 23 or more (when you are still clearly
+  winning after the move, 80% or better, only 70% of the loss counts). **Miss**: a mistake or blunder that lets the
   opponent's own error go unpunished, or lets a forced mate go. **Brilliant**: a real piece sacrifice (left en
   prise or given up in an exchange, by static exchange evaluation; not a desperado, not a promotion, not a "sacrifice"
   that is won straight back if accepted — the fork trick, Bxf7+ … Nxe4; winning it back by promoting a pawn still
@@ -316,8 +317,9 @@ The app asks the browser to keep it persistent, but clearing site data, a differ
   anyway, and not a recapture, a queen promotion, the mating move itself or a near-forced reply (nor, unless the
   opponent just erred, a free piece). Outside the Relative style, the players' ratings play no part, so the same move gets the same label in every
   game: 29 chess.com-reviewed games between players rated 387–1034 show no sign of a rating effect. The cut-offs
-  were fitted on those games, leaning towards the published ones; they agree with chess.com on about 64% of moves. The
-  rules live in `js/special.js`; `node tests/classify.mjs` checks them against a set of famous sacrifices, rule
+  were fitted on those games, leaning towards the published ones; they agree with chess.com on about 64% of moves (80% if Best
+  and Excellent count as the same). The rules and all their numbers live in `js/labels.js` (what counts as a real
+  sacrifice in `js/special.js`), and `node tests/fit-labels.mjs` tunes the numbers whenever games are added; `node tests/classify.mjs` checks them against a set of famous sacrifices, rule
   cases and lichess puzzles (only-move positions), `node tests/review-parity.mjs` checks whole games against
   chess.com's own labels (save reviewed games with the bookmark button from `tools/review-button.html`, which gets the
   label of every move, and drop them into `tests/fixtures/chesscom-reviewed/`; chess.com's own PGN export often leaves

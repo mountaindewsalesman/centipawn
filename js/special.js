@@ -1,33 +1,9 @@
-// The two "special" labels, chess.com style. Pure functions of the engine data, shared by the review (analyzer.js)
-// and the parity test (tests/classify.mjs).
-//
-// chess.com's published rules (help center, "How are moves classified?"), as we read them:
-//  - Brilliant: a good piece sacrifice — the move is the best move or nearly so, you are not in a bad position
-//    after it, and you were not completely winning even without it.
-//  - Great: a move critical to the outcome — the only good move, or one that changes the result (losing → equal,
-//    equal → winning, or the only move that keeps the advantage). Not a plain recapture or a free piece.
-// The exact cut-offs below follow community reverse-engineering of Game Review (WintrChess, GPL-3.0; Freechess,
-// CC BY-NC-SA — used as references only, nothing copied) and our own parity tests (tests/classify.mjs).
+// Is a move a real piece sacrifice (the board-level half of Brilliant; the numbers are in labels.js)? What counts as one
+// follows chess.com's published description, community reverse-engineering of Game Review (WintrChess, GPL-3.0;
+// Freechess, CC BY-NC-SA — used as references only, nothing copied) and our own rule cases (tests/classify.mjs).
 import { Chess } from '../vendor/chess.js';
 import { parseFen, applyUci, material, inCheck, hangingPieces, see, sqIdx, VAL } from './tactics.js';
 import { winFor } from './evals.js';
-
-/** Great: a next-best move this good (win %, ≈ +6) means the position was completely winning anyway */
-export const WINNING_ANYWAY = 90;
-/** Brilliant: the mover must not be worse than about −0.5 after the sacrifice */
-export const BRILLIANT_MIN_WIN = 45;
-/** Brilliant: how much the sacrifice may give up against the best move (win %) */
-export const BRILLIANT_TOLERANCE = 7;
-/** Brilliant: an alternative this good (win %, ≈ +7.5) means the position was completely winning anyway */
-export const BRILLIANT_WINNING_ANYWAY = 94;
-/** Great: the mover must not be clearly losing after the move (≈ −1.7) */
-export const GREAT_MIN_WIN = 35;
-/**
- * Great: how much the next-best move must lose (win %). Fitted on 31 chess.com-reviewed games: chess.com gives Great
- * mostly for punishing the opponent's error — there a small gap is enough and taking a loose piece counts — and
- * otherwise only when everything else loses a lot. Without knowing the previous move: the published "mistake" size.
- */
-export const GREAT_GAP = { afterError: 8, quiet: 20, unknown: 10 };
 
 const isMateFor = (e, color) => e && e.mate !== undefined && e.mate !== 0 && (e.mate > 0) === (color === 'w');
 
@@ -144,20 +120,14 @@ export function wonStraightBack(fen, uci, color, sacSq) {
 }
 
 /**
- * Brilliant? ctx: { fen, uci, color, P, Q, cls, loss, playedWin, winBefore, motifs, pOwn }
- * (P / Q = engine data before / after the move). Returns { ok, why }.
+ * Does the move give up a piece for real? ctx: { fen, uci, color, P, Q, motifs } (P / Q = engine data before / after
+ * the move). Returns { ok, why, none } (none: nothing is offered at all).
  */
-export function brilliantCheck(ctx) {
-  const { fen, uci, color, P, Q, cls, loss, playedWin, motifs, pOwn } = ctx;
+export function sacrificeCheck({ fen, uci, color, P, Q, motifs }) {
   const no = (why) => ({ ok: false, why });
-  if (!motifs || !motifs.sacrifice) return no('no sacrifice');
+  if (!motifs || !motifs.sacrifice) return { ok: false, why: 'no sacrifice', none: true };
   if (Q && Q.eval && Q.eval.mate === 0) return no('checkmate itself');
   if (inCheck(parseFen(fen).sq, color)) return no('escaping check');
-  // the same standard at every rating: the same move in the same position always gets the same label
-  if (cls !== 'best' && loss > BRILLIANT_TOLERANCE) return no('not best');
-  if (playedWin < BRILLIANT_MIN_WIN) return no('worse after it');
-  if ((alternativeWin(P, uci, color) ?? ctx.winBefore) >= BRILLIANT_WINNING_ANYWAY) return no('completely winning anyway');
-  if (pOwn != null && pOwn >= 0.5) return no('most players at this level play it');
   // A capture that leaves a piece en prise is usually a trade offer or a combination that wins the material
   // straight back (the fork trick …Nxe4 Nxe4 d5, Bxf7+ Kxf7 Nxe4) — only a real sacrifice if the material stays
   // given up. (A quiet move that offers a piece — a deflection, Greek gift, interference — is a sacrifice even
@@ -173,33 +143,4 @@ export function brilliantCheck(ctx) {
     if (!mateLine && wonStraightBack(fen, uci, color, motifs.sacrifice.sq)) return no('pseudo-sacrifice: won straight back if taken');
   }
   return { ok: true, why: 'sacrifice (' + s.why + ')' };
-}
-
-/**
- * Great? ctx: { color, P, Q, cls, bestWin, playedWin, legalCount, recapture, winsBack, freeMaterial, queenPromo, afterError, pOwn }
- * recapture: takes back on the same square; winsBack: takes elsewhere right after the opponent took something;
- * afterError: did the opponent just go wrong? (null = unknown)
- * Returns { ok, why }.
- */
-export function greatCheck(ctx) {
-  const { color, P, Q, cls, bestWin, playedWin, legalCount, recapture, winsBack, freeMaterial, queenPromo, afterError = null, pOwn } = ctx;
-  const no = (why) => ({ ok: false, why });
-  if (cls !== 'best') return no('not best');
-  if (!P.lines || P.lines.length < 2) return no('no second line');
-  if (legalCount <= 2) return no('hardly a choice');
-  if (Q && Q.eval && Q.eval.mate === 0) return no('checkmate itself');
-  if (recapture) return no('recapture');
-  if (!afterError && winsBack) return no('wins back what was just taken');
-  if (!afterError && freeMaterial) return no('takes a free piece');
-  if (queenPromo) return no('queen promotion');
-  if (pOwn != null && pOwn >= 0.4) return no('most players at this level play it');
-  const secondWin = winFor(P.lines[1].eval, color);
-  const gap = bestWin - secondWin;
-  const need = afterError == null ? GREAT_GAP.unknown : afterError ? GREAT_GAP.afterError : GREAT_GAP.quiet;
-  if (secondWin >= WINNING_ANYWAY) return no('next best still completely winning');
-  if (playedWin < GREAT_MIN_WIN) return no('still losing');
-  if (gap >= need) return { ok: true, why: `only move (next best −${gap.toFixed(1)}%)` };
-  // relative style: a clearly best move few players at this rating find counts too
-  if (pOwn != null && pOwn < 0.05 && gap >= 7) return { ok: true, why: 'hard to find at this level' };
-  return no(`next best only −${gap.toFixed(1)}%`);
 }
