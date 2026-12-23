@@ -2,15 +2,21 @@
 import { Chess } from '../vendor/chess.js';
 import { fromEngine, winFor, winW, cpW, moveAccuracy, gameAccuracy, estimateElo, chesskitAcpl } from './evals.js';
 import { isBook, identifyOpening, loadOpenings, openingAt } from './openings.js';
-import { moveMotifs, parseFen, pieceMaterial, VAL } from './tactics.js';
+import { moveMotifs, parseFen, pieceMaterial } from './tactics.js';
 import { explainMove, person } from './coach.js';
 import { practical } from './practical.js';
 import { brilliantCheck, greatCheck } from './special.js';
 import { gameTrickiness, trickyNote } from './tricky.js';
 import { reviewElo } from './maia.js';
 
-export const REVIEW_VERSION = 23; // 22: trickiness; 23: trickiness in the explanations instead of a tag
+export const REVIEW_VERSION = 24; // 24: labels fitted on 31 chess.com-reviewed games; 22: trickiness; 23: trickiness in the explanations instead of a tag
 const BAD_OR_OK = new Set(['excellent', 'good', 'inaccuracy', 'mistake']);
+const ERRORS = new Set(['mistake', 'blunder', 'miss']);
+/**
+ * Most a move may lose (win %) and still be Excellent: 2, up to 3 for lower-rated players (Lichess scale), where a
+ * small advantage is worth less. chess.com's own labels at 400–1050 fit 3 or more; higher ratings are not measured yet.
+ */
+const excellentMax = (elo) => (elo ? Math.max(2, Math.min(3, 3 - (elo - 1400) / 500)) : 2);
 const SEVERITY = { excellent: 0, good: 1, inaccuracy: 2, mistake: 3, miss: 3, blunder: 4 };
 
 export function terminalEval(fen) {
@@ -134,29 +140,34 @@ export function buildReview(game, positions, depth, { offset = 0, noSpoiler = fa
     const ploss = useH ? H.loss : loss;
     const motifs = moveMotifs(m.before, m.uci);
     const prevCls = i > 0 ? moves[i - 1].cls : null;
+    const afterError = i > 0 ? ERRORS.has(prevCls) : null;
+    const bestMotifs = afterError && !isBest && bestUci ? moveMotifs(m.before, bestUci) : null;
+    const missedMaterial = !!(bestMotifs && bestMotifs.captureNet >= 2);
     const winBefore = winFor(P.eval, color);
     const baseCls = (L) => (legalCount === 1 ? 'forced' : book ? 'book' : isBest ? 'best'
-      : L < 2 ? 'excellent' : L < 5 ? 'good' : L < 10 ? 'inaccuracy' : L < 20 ? 'mistake' : 'blunder');
+      : L < excellentMax(elos[color]) ? 'excellent' : L < 5 ? 'good' : L < 10 ? 'inaccuracy' : L < 20 ? 'mistake' : 'blunder');
     // walking into a forced mate the best move avoided is always serious, even in a bad position — unless (human-aware)
     // the mate isn't something a human would find (by the style's standard)
     const mateVs = (e) => e && e.mate !== undefined && e.mate !== 0 && (e.mate > 0) !== (color === 'w');
     const grade = (L, strict, Hx = H) => {
       let c = baseCls(L);
-      if (!isBest && mateVs(playedEval) && !mateVs(bestEval) && BAD_OR_OK.has(c) && (strict || Hx.mateObvious)) c = bestWin > 5 ? 'blunder' : 'mistake';
-      if ((c === 'mistake' || c === 'blunder') && bestWin >= 65 && playedWin >= 30) {
-        const bm = bestUci ? moveMotifs(m.before, bestUci) : null;
+      if (!isBest && mateVs(playedEval) && !mateVs(bestEval) && BAD_OR_OK.has(c) && (strict || Hx.mateObvious)) {
+        // (in a lost position a quick mate is a mistake, a distant one changes nothing)
+        if (bestWin > 25) c = 'blunder';
+        else if (Math.abs(playedEval.mate) <= 3) c = 'mistake';
+      }
+      // Miss: the opponent's error goes unpunished (and the move isn't simply a losing one, unless what it missed was
+      // material), or a forced mate is let go while staying in the game
+      if (c === 'mistake' || c === 'blunder') {
         const mateAvail = bestEval.mate !== undefined && (bestEval.mate > 0) === (color === 'w');
-        const opportunity = prevCls === 'mistake' || prevCls === 'blunder' || prevCls === 'miss' || mateAvail || (bm && (bm.captureNet >= 2 || bm.fork));
-        if (opportunity) c = 'miss';
+        if (afterError ? playedWin >= 35 || missedMaterial : mateAvail && playedWin >= 30) c = 'miss';
       }
       return c;
     };
     let cls = grade(ploss, !useH);
     const ecls = useH ? grade(loss, true) : cls; // what a pure engine review would say
 
-    // brilliant / great. Objective: not for a move strong players play automatically. Relative: not for a move most
-    // players at this rating would play anyway — and a clearly best move few of them find is "great" too.
-    const pRef = style === 'human' && H ? H.pRefPlayed : null;
+    // brilliant / great. Relative style: not for a move most players at this rating would play anyway — and a clearly best move few of them find is "great" too.
     const pOwn = style === 'relative' && H ? H.pPlayed : null;
     const dbg = {};
     const bc = brilliantCheck({ fen: m.before, uci: m.uci, color, P, Q, cls, loss, playedWin, winBefore, motifs, pOwn, elo: elos[color] });
@@ -165,9 +176,9 @@ export function buildReview(game, positions, depth, { offset = 0, noSpoiler = fa
       if (debug && motifs && motifs.sacrifice) dbg.b = bc.why;
       const prev = game.moves[i - 1];
       const gc = greatCheck({
-        color, P, Q, cls, bestWin, playedWin, legalCount, pRef, pOwn,
-        // taking back on the same square, or winning back what the opponent just took on another one
-        recapture: !!(prev && prev.captured && (prev.to === m.to || (m.captured && VAL[m.captured] >= VAL[prev.captured]))),
+        color, P, Q, cls, bestWin, playedWin, legalCount, afterError, pOwn,
+        recapture: !!(prev && prev.captured && prev.to === m.to),
+        winsBack: !!(prev && prev.captured && m.captured),
         freeMaterial: !!(motifs && motifs.captureNet >= 2),
         queenPromo: m.uci.length > 4 && m.uci[4] === 'q',
       });

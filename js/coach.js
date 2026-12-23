@@ -944,7 +944,9 @@ export function explainMove(ctx) {
         const secondSan = second ? uciToSan(move.before, second.pv[0]) : null;
         const w = ctx.bestWin;
         const keeps = w >= 56 ? `keeps ${evalWords(w)}` : w > 44 ? 'holds the balance' : 'keeps the game alive';
-        out.push(`${san}! is a great find — the only move that ${keeps}.`);
+        const errs = prev && ['mistake', 'blunder', 'miss'].includes(ctx.prevCls);
+        const gap = second ? w - winFor(second.eval, color) : 100;
+        out.push(errs && gap < 20 ? `${san}! is a great find — the best way to punish ${op.poss} ${ctx.prevCls}.` : `${san}! is a great find — the only move that ${keeps}.`);
         out.push(...goodStuff());
         out.push(findNote());
         if (secondSan) out.push(`The next best move, ${lineRef(move.before, second.pv.slice(0, 3), secondSan)}, would give ${formatEval(second.eval)} instead of ${formatEval(EB.e)}.`);
@@ -966,7 +968,7 @@ export function explainMove(ctx) {
         if (hard) useDiff();
         break;
       case 'miss': {
-        const err = prev && (ctx.prevCls === 'mistake' || ctx.prevCls === 'blunder') ? `${op.poss} ${ctx.prevCls}, ${lineRef(prev.before, [prev.uci], numberedLine(prev.before, [prev.san]))}` : '';
+        const err = prev && ['mistake', 'blunder', 'miss'].includes(ctx.prevCls) ? `${op.poss} ${ctx.prevCls}, ${lineRef(prev.before, [prev.uci], numberedLine(prev.before, [prev.san]))}` : '';
         out.push(err ? `${san} misses the chance to punish ${err}.` : `${san} misses a chance.`);
         out.push(whyBest());
         out.push(`Instead the evaluation goes from ${formatEval(BB.e)} to ${formatEval(qEval)}.`);

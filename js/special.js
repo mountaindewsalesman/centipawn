@@ -10,7 +10,7 @@
 // CC BY-NC-SA — used as references only, nothing copied) and our own parity tests (tests/classify.mjs).
 import { Chess } from '../vendor/chess.js';
 import { parseFen, applyUci, material, inCheck, hangingPieces, see, sqIdx, VAL } from './tactics.js';
-import { winFor, winForElo } from './evals.js';
+import { winFor, winForElo, cpW } from './evals.js';
 
 /** the next-best move scoring above this (win %, ≈ +6) means the position was completely winning anyway */
 export const WINNING_ANYWAY = 90;
@@ -25,10 +25,16 @@ export function brilliantTolerance(elo) {
   if (!elo) return 1;
   return Math.max(1, Math.min(6, 1 + (2300 - elo) * 5 / 1200));
 }
-/** Great: the mover must not be clearly losing after the move (≈ −1) */
-export const GREAT_MIN_WIN = 40;
-/** Great: the next-best move must lose at least this much (win %, = 0.10 expected points: mistake territory) */
-export const ONLY_MOVE_GAP = 10;
+/** … and so does an alternative this good (cp) at any rating */
+export const WINNING_ANYWAY_CP = 700;
+/** Great: the mover must not be clearly losing after the move (≈ −1.7) */
+export const GREAT_MIN_WIN = 35;
+/**
+ * Great: how much the next-best move must lose (win %). Fitted on 31 chess.com-reviewed games: chess.com gives Great
+ * mostly for punishing the opponent's error — there a small gap is enough and taking a loose piece counts — and
+ * otherwise only when everything else loses a lot. Without knowing the previous move: the published "mistake" size.
+ */
+export const GREAT_GAP = { afterError: 8, quiet: 20, unknown: 10 };
 
 const isMateFor = (e, color) => e && e.mate !== undefined && e.mate !== 0 && (e.mate > 0) === (color === 'w');
 
@@ -164,6 +170,8 @@ export function brilliantCheck(ctx) {
   let alt = null;
   for (const l of P.lines || []) if (l.pv && l.pv[0] !== uci) alt = Math.max(alt ?? -1, W(l.eval));
   if ((alt ?? W(P.eval)) >= WINNING_ANYWAY) return no('completely winning anyway');
+  const second = (P.lines || []).filter((l) => l.pv && l.pv[0] !== uci).map((l) => cpW(l.eval) * (color === 'w' ? 1 : -1));
+  if (second.length && Math.max(...second) >= WINNING_ANYWAY_CP) return no('completely winning anyway');
   if (pOwn != null && pOwn >= 0.5) return no('most players at this level play it');
   // A capture that leaves a piece en prise is usually a trade offer or a combination that wins the material
   // straight back (the fork trick …Nxe4 Nxe4 d5, Bxf7+ Kxf7 Nxe4) — only a real sacrifice if the material stays
@@ -183,26 +191,29 @@ export function brilliantCheck(ctx) {
 }
 
 /**
- * Great? ctx: { color, P, Q, cls, bestWin, playedWin, legalCount, recapture, freeMaterial, queenPromo, pRef, pOwn }
+ * Great? ctx: { color, P, Q, cls, bestWin, playedWin, legalCount, recapture, winsBack, freeMaterial, queenPromo, afterError, pOwn }
+ * recapture: takes back on the same square; winsBack: takes elsewhere right after the opponent took something;
+ * afterError: did the opponent just go wrong? (null = unknown)
  * Returns { ok, why }.
  */
 export function greatCheck(ctx) {
-  const { color, P, Q, cls, bestWin, playedWin, legalCount, recapture, freeMaterial, queenPromo, pRef, pOwn } = ctx;
+  const { color, P, Q, cls, bestWin, playedWin, legalCount, recapture, winsBack, freeMaterial, queenPromo, afterError = null, pOwn } = ctx;
   const no = (why) => ({ ok: false, why });
   if (cls !== 'best') return no('not best');
   if (!P.lines || P.lines.length < 2) return no('no second line');
   if (legalCount <= 2) return no('hardly a choice');
   if (Q && Q.eval && Q.eval.mate === 0) return no('checkmate itself');
   if (recapture) return no('recapture');
-  if (freeMaterial) return no('takes a free piece');
+  if (!afterError && winsBack) return no('wins back what was just taken');
+  if (!afterError && freeMaterial) return no('takes a free piece');
   if (queenPromo) return no('queen promotion');
-  if (pRef != null && pRef >= 0.8) return no('strong players play it automatically');
   if (pOwn != null && pOwn >= 0.4) return no('most players at this level play it');
   const secondWin = winFor(P.lines[1].eval, color);
   const gap = bestWin - secondWin;
+  const need = afterError == null ? GREAT_GAP.unknown : afterError ? GREAT_GAP.afterError : GREAT_GAP.quiet;
   if (secondWin >= WINNING_ANYWAY) return no('next best still completely winning');
   if (playedWin < GREAT_MIN_WIN) return no('still losing');
-  if (gap >= ONLY_MOVE_GAP) return { ok: true, why: `only move (next best −${gap.toFixed(1)}%)` };
+  if (gap >= need) return { ok: true, why: `only move (next best −${gap.toFixed(1)}%)` };
   // relative style: a clearly best move few players at this rating find counts too
   if (pOwn != null && pOwn < 0.05 && gap >= 7) return { ok: true, why: 'hard to find at this level' };
   return no(`next best only −${gap.toFixed(1)}%`);

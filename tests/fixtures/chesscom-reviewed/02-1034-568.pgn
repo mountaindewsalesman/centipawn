@@ -1,0 +1,81 @@
+[Event "chess.com Game Review"]
+[White "White"]
+[Black "Black"]
+[Result "1-0"]
+[WhiteElo "1034"]
+[BlackElo "568"]
+
+1. e4 {[%c_effect e4;square;e4;type;Book][%cc_eval 0.32]}
+1... d5 {[%c_effect d5;square;d5;type;Book][%cc_eval 0.66]}
+2. exd5 {[%c_effect d5;square;d5;type;Book][%cc_eval 0.66]}
+2... Qxd5 {[%c_effect d5;square;d5;type;Book][%cc_eval 0.66]}
+3. Nc3 {[%c_effect c3;square;c3;type;Book][%cc_eval 0.66]}
+3... Qe6+ {[%c_effect e6;square;e6;type;Inaccuracy][%cc_eval 1.30]}
+4. Qe2 {[%c_effect e2;square;e2;type;Inaccuracy][%cc_eval 0.20]}
+4... g6 {[%c_effect g6;square;g6;type;Excellent][%cc_eval 0.25]}
+5. Qxe6 {[%c_effect e6;square;e6;type;Excellent][%cc_eval 0.19]}
+5... Bxe6 {[%c_effect e6;square;e6;type;Best][%cc_eval 0.19]}
+6. Nf3 {[%c_effect f3;square;f3;type;Excellent][%cc_eval 0.06]}
+6... Bg7 {[%c_effect g7;square;g7;type;Excellent][%cc_eval 0.24]}
+7. d4 {[%c_effect d4;square;d4;type;Excellent][%cc_eval 0.05]}
+7... Nc6 {[%c_effect c6;square;c6;type;Excellent][%cc_eval 0.20]}
+8. Bb5 {[%c_effect b5;square;b5;type;Excellent][%cc_eval 0.09]}
+8... Nf6 {[%c_effect f6;square;f6;type;Excellent][%cc_eval 0.17]}
+9. Bg5 {[%c_effect g5;square;g5;type;Excellent][%cc_eval -0.04]}
+9... a6 {[%c_effect a6;square;a6;type;Good][%cc_eval 0.30]}
+10. Bxf6 {[%c_effect f6;square;f6;type;Good][%cc_eval -0.06]}
+10... Bxf6 {[%c_effect f6;square;f6;type;Best][%cc_eval -0.06]}
+11. Ba4 {[%c_effect a4;square;a4;type;Inaccuracy][%cc_eval -1.31]}
+11... O-O {[%c_effect -;square;-;type;Inaccuracy][%cc_eval -0.19]}
+12. d5 {[%c_effect d5;square;d5;type;Blunder][%cc_eval -4.75]}
+12... Bxc3+ {[%c_effect c3;square;c3;type;GreatFind][%cc_eval -4.75]}
+13. bxc3 {[%c_effect c3;square;c3;type;Best][%cc_eval -4.75]}
+13... Bxd5 {[%c_effect d5;square;d5;type;Best][%cc_eval -4.75]}
+14. Bxc6 {[%c_effect c6;square;c6;type;Inaccuracy][%cc_eval -4.75]}
+14... bxc6 {[%c_effect c6;square;c6;type;Mistake][%cc_eval -2.72]}
+15. Nd4 {[%c_effect d4;square;d4;type;Mistake][%cc_eval -4.75]}
+15... Bxg2 {[%c_effect g2;square;g2;type;Best][%cc_eval -4.75]}
+16. Rg1 {[%c_effect g1;square;g1;type;Best][%cc_eval -4.75]}
+16... Bf3 {[%c_effect f3;square;f3;type;Blunder][%cc_eval 4.75]}
+17. Rb1 {[%c_effect b1;square;b1;type;Miss][%cc_eval -4.75]}
+17... e5 {[%c_effect e5;square;e5;type;Blunder][%cc_eval 4.75]}
+18. Nxf3 {[%c_effect f3;square;f3;type;Best][%cc_eval 4.75]}
+18... e4 {[%c_effect e4;square;e4;type;Best][%cc_eval 4.75]}
+19. Nd4 {[%c_effect d4;square;d4;type;Best][%cc_eval 4.75]}
+19... Rfe8 {[%c_effect e8;square;e8;type;Good][%cc_eval 4.75]}
+20. Nxc6 {[%c_effect c6;square;c6;type;Excellent][%cc_eval 4.75]}
+20... e3 {[%c_effect e3;square;e3;type;Excellent][%cc_eval 4.75]}
+21. fxe3 {[%c_effect e3;square;e3;type;Good][%cc_eval 4.75]}
+21... Rxe3+ {[%c_effect e3;square;e3;type;Best][%cc_eval 4.75]}
+22. Kd2 {[%c_effect d2;square;d2;type;GreatFind][%cc_eval 4.75]}
+22... Rh3 {[%c_effect h3;square;h3;type;Good][%cc_eval 4.75]}
+23. Rg2 {[%c_effect g2;square;g2;type;Best][%cc_eval 4.75]}
+23... Re8 {[%c_effect e8;square;e8;type;Good][%cc_eval 4.75]}
+24. Rb8 {[%c_effect b8;square;b8;type;Good][%cc_eval 4.75]}
+24... Rxb8 {[%c_effect b8;square;b8;type;Best][%cc_eval 4.75]}
+25. Nxb8 {[%c_effect b8;square;b8;type;Best][%cc_eval 4.75]}
+25... a5 {[%c_effect a5;square;a5;type;Best][%cc_eval 4.75]}
+26. Nc6 {[%c_effect c6;square;c6;type;Excellent][%cc_eval 4.75]}
+26... a4 {[%c_effect a4;square;a4;type;Best][%cc_eval 4.75]}
+27. Ne7+ {[%c_effect e7;square;e7;type;Excellent][%cc_eval 4.75]}
+27... Kg7 {[%c_effect g7;square;g7;type;Best][%cc_eval 4.75]}
+28. Nd5 {[%c_effect d5;square;d5;type;Best][%cc_eval 4.75]}
+28... c5 {[%c_effect c5;square;c5;type;Best][%cc_eval 4.75]}
+29. Nb6 {[%c_effect b6;square;b6;type;Excellent][%cc_eval 4.75]}
+29... a3 {[%c_effect a3;square;a3;type;Best][%cc_eval 4.75]}
+30. Nc4 {[%c_effect c4;square;c4;type;Best][%cc_eval 4.75]}
+30... f5 {[%c_effect f5;square;f5;type;Best][%cc_eval 4.75]}
+31. Nxa3 {[%c_effect a3;square;a3;type;Best][%cc_eval 4.75]}
+31... f4 {[%c_effect f4;square;f4;type;Excellent][%cc_eval 4.75]}
+32. Rf2 {[%c_effect f2;square;f2;type;Excellent][%cc_eval 4.75]}
+32... g5 {[%c_effect g5;square;g5;type;Best][%cc_eval 4.75]}
+33. Nc4 {[%c_effect c4;square;c4;type;Best][%cc_eval 4.75]}
+33... f3 {[%c_effect f3;square;f3;type;Inaccuracy][%cc_eval 4.75]}
+34. Ne5 {[%c_effect e5;square;e5;type;Best][%cc_eval 4.75]}
+34... h5 {[%c_effect h5;square;h5;type;Excellent][%cc_eval 4.75]}
+35. Nxf3 {[%c_effect f3;square;f3;type;Best][%cc_eval 4.75]}
+35... g4 {[%c_effect g4;square;g4;type;Best][%cc_eval 4.75]}
+36. Ng5 {[%c_effect g5;square;g5;type;Best][%cc_eval 4.75]}
+36... g3 {[%c_effect g3;square;g3;type;Mistake][%cc_eval 4.75]}
+37. Nxh3 {[%c_effect h3;square;h3;type;Best][%cc_eval 4.75]}
+1-0
