@@ -322,8 +322,9 @@ The app asks the browser to keep it persistent, but clearing site data, a differ
   anyway, and not a recapture, a free piece, a queen promotion, the mating move itself or a near-forced reply. The
   rules live in `js/special.js`; `node tests/classify.mjs` checks them against a set of famous sacrifices, rule
   cases and lichess puzzles (only-move positions), `node tests/review-parity.mjs` checks whole games against
-  chess.com's own labels (exported PGNs from chess.com's Game Review carry them; drop more into
-  `tests/fixtures/chesscom-reviewed/`), `node tests/tricky-sample.mjs games.pgn` reports how often the explanations
+  chess.com's own labels (save reviewed games with the bookmark button from `tools/review-button.html`, which gets the
+  label of every move, and drop them into `tests/fixtures/chesscom-reviewed/`; chess.com's own PGN export often leaves
+  labels out), `node tests/tricky-sample.mjs games.pgn` reports how often the explanations
   mention trickiness, and `node tests/calibrate.mjs` compares accuracies with chess.com's
   on real games from its public API (which has no per-move labels).
 - **Accuracy** uses the published lichess formula (win-probability loss per move, volatility-weighted).

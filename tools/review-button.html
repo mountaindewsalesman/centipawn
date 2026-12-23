@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Save review button · Centipawn</title>
+<link rel="icon" href="../assets/logo.svg">
+<style>
+  body { margin: 0; background: #1a202c; color: #e6e9ef; font: 16px/1.6 Inter, system-ui, sans-serif; }
+  main { max-width: 620px; margin: 0 auto; padding: 40px 20px; }
+  h1 { font-size: 26px; margin: 0 0 8px; } h2 { font-size: 17px; margin: 30px 0 6px; }
+  p, li { color: #b8c0cf; } b { color: #e6e9ef; } li { margin: 6px 0; }
+  .btn { display: inline-block; background: #2459c0; color: #fff; font: 600 16px/1 inherit; font-family: inherit; padding: 13px 20px; text-decoration: none; border: 0; cursor: pointer; }
+  a.btn { cursor: grab; margin: 10px 0; } button.btn { background: #323a49; font-size: 14px; padding: 10px 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Save review button</h1>
+  <p>Saves the chess.com Game Review you have open, with the label on every move, so Centipawn's labels can be compared with chess.com's.</p>
+  <h2>Set up once (on a computer)</h2>
+  <ol>
+    <li>Show your bookmarks bar: <b>Ctrl+Shift+B</b>, or <b>⌘+Shift+B</b> on a Mac.</li>
+    <li>Drag this button onto it:<br><a class="btn" id="mark" href="#">Save review</a></li>
+  </ol>
+  <h2>For each game</h2>
+  <ol>
+    <li>Open its Game Review on chess.com and go to the move list with the graph under it.</li>
+    <li>Click <b>Save review</b> in your bookmarks bar.</li>
+    <li>Check the two ratings (White first) and press OK. A small .pgn file is downloaded.</li>
+  </ol>
+  <h2>What's in the file</h2>
+  <p>The moves, their labels, chess.com's evaluations, both ratings and the result. No usernames, links or account details. Nothing is sent anywhere: you choose who gets the file.</p>
+  <h2>If the bookmark does nothing</h2>
+  <p>Some browsers block bookmark buttons on some sites. Copy the code, press <b>F12</b> on the review page, open <b>Console</b>, paste it and press Enter.</p>
+  <button class="btn" id="copy">Copy the code</button>
+</main>
+<script type="module">
+  const code = await (await fetch('review-button.js')).text();
+  const mark = document.getElementById('mark'), copy = document.getElementById('copy');
+  mark.href = 'javascript:' + encodeURIComponent(code);
+  mark.addEventListener('click', (e) => { e.preventDefault(); alert('Drag this onto your bookmarks bar, then click it there on a chess.com review.'); });
+  copy.addEventListener('click', async () => { await navigator.clipboard.writeText(code); copy.textContent = 'Copied'; });
+</script>
+</body>
+</html>
