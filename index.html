@@ -42,7 +42,7 @@
     <section id="view-library" class="view">
       <div class="lib-main">
         <div class="lib-bar">
-          <input id="searchBox" type="search" placeholder="Search players, openings…" class="grow">
+          <div class="pop-wrap grow search-wrap"><input id="searchBox" type="search" placeholder="Search players, openings or moves (e4 c6)…" autocomplete="off" spellcheck="false" aria-controls="opSuggest"><div class="op-suggest hidden" id="opSuggest"></div></div>
           <div class="pop-wrap">
             <button class="btn" id="filterBtn" aria-expanded="false" aria-controls="filterPop"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filter</button>
             <div class="filter-pop hidden" id="filterPop">
@@ -59,6 +59,7 @@
             <div class="fp-row"><span class="fp-k">Color</span><div class="seg" data-key="color" title="Colour of the main player (the account chosen at the top right)">
             <button data-v="all">Both</button><button data-v="w">White</button><button data-v="b">Black</button>
           </div></div>
+            <div class="fp-row"><label class="fp-k" for="fpOpening">Opening</label><select id="fpOpening"></select></div>
             <div class="fp-row"><span class="fp-k">With a move</span><div class="seg" data-key="has" title="Only games where the main player played a move like this">
             <button data-v="any">Any moves</button><button data-v="brilliant" class="has-b">!! Brilliant</button><button data-v="great" class="has-g">! Great</button><button data-v="blunder" class="has-x">?? Blunder</button><button data-v="miss" class="has-m">✕ Miss</button>
           </div></div>
@@ -257,6 +258,32 @@
             <button data-m="puzzles">Puzzles</button><button data-m="vision">Board Vision</button><button data-m="drills">Drills</button>
           </div></div>
           <div class="pz-body" id="pzlBody"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= OPENINGS (courses, drill, play it out) ======================= -->
+    <section id="view-openings" class="view hidden">
+      <div id="opHome" class="op-home"></div>
+      <div id="opSession" class="practice hidden">
+        <div class="board-col">
+          <div class="board-wrap"><div id="opBoard"></div></div>
+          <div class="pz-nav op-nav">
+            <button class="icon-btn" data-on="start" title="First position (↑)">⏮</button>
+            <button class="icon-btn" data-on="prev" title="Back (←)">◀</button>
+            <button class="icon-btn" data-on="next" title="Forward (→)">▶</button>
+            <button class="icon-btn" data-on="end" title="Latest position (↓)">⏭</button>
+            <span id="opNavInfo" class="muted small"></span>
+            <span class="spacer"></span>
+            <button class="icon-btn" data-on="flip" title="Flip board (F)">⇅</button>
+          </div>
+        </div>
+        <div class="panel pz-panel">
+          <div class="pz-sesshead">
+            <button class="btn ghost" id="opBack">← All openings</button>
+            <div class="pz-sesstitle"><b id="opName"></b><span id="opSub" class="muted small"></span></div>
+          </div>
+          <div id="opBody" class="pz-body op-body"></div>
         </div>
       </div>
     </section>

@@ -10,6 +10,7 @@ import { initPractice, showPractice, warmPractice } from './practice.js';
 import { initScout, showScout } from './scout.js';
 import { initPlay, showPlay } from './play.js';
 import { initPuzzles, showPuzzles } from './puzzles.js';
+import { initTrainer, showTrainer, courseFor } from './trainer.js';
 import { jobState, cancelJobs } from './jobs.js';
 import { rescoreStale } from './rescore.js';
 import { initBackup, exportSave, pickSaveFile, pickSaveFolder } from './backup.js';
@@ -53,6 +54,7 @@ async function boot() {
   initScout();
   initPlay();
   initPuzzles();
+  initTrainer();
   initSettings();
   on('job', renderJobStatus);
   on('job-progress', renderJobStatus);
@@ -61,6 +63,7 @@ async function boot() {
 
   initBackup();
   rescoreStale(S.games); // reviews from older versions are refreshed in the background
+  setTimeout(() => courseFor([]), 3500); // (opening courses are read in while idle)
   setTimeout(warmPractice, 2500); // and the Practice tab's puzzle lists are prepared while idle
   on('games-changed', () => setTimeout(warmPractice, 1500));
   on('game-updated', () => setTimeout(warmPractice, 1500));
@@ -77,12 +80,12 @@ function applyLook() {
 
 /** tabs with more than one page: [view, label, tooltip] */
 const GROUPS = {
-  train: [['practice', 'Your games', 'Practise positions from your own games'], ['puzzles', 'Puzzles', 'Tactics puzzles, Board Vision and drills'], ['play', 'Play', 'Play against Maia, a human-like bot']],
+  train: [['practice', 'Your games', 'Practise positions from your own games'], ['puzzles', 'Puzzles', 'Tactics puzzles, Board Vision and drills'], ['openings', 'Openings', 'Learn openings and gambits, drill them, and play them out'], ['play', 'Play', 'Play against Maia, a human-like bot']],
   insights: [['insights', 'Your play', 'Your weaknesses, trends and openings'], ['scout', 'Scout', 'Prepare for an opponent']],
 };
 
 function show(view) {
-  for (const v of ['library', 'analysis', 'play', 'practice', 'puzzles', 'scout', 'insights']) $('#view-' + v).classList.toggle('hidden', v !== view);
+  for (const v of ['library', 'analysis', 'play', 'practice', 'puzzles', 'openings', 'scout', 'insights']) $('#view-' + v).classList.toggle('hidden', v !== view);
   const group = Object.keys(GROUPS).find((g) => GROUPS[g].some(([v]) => v === view)) || view;
   $$('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.group === group));
   const sub = $('#subnav'), pages = GROUPS[group];
@@ -117,6 +120,8 @@ async function route() {
   if (h === '/play') { show('play'); showPlay(); return; }
   if (h === '/practice') { show('practice'); showPractice(); return; }
   if (h === '/puzzles') { show('puzzles'); showPuzzles(); return; }
+  const op = /^\/openings(?:\/(.+))?$/.exec(h);
+  if (op) { show('openings'); showTrainer(op[1]); return; }
   if (h === '/scout') { show('scout'); showScout(); return; }
   show('library');
   renderLibrary();

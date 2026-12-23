@@ -7,7 +7,7 @@ Nothing is sent anywhere; the model is fetched only when someone opens a screens
 
 The network never sees a real screenshot: it is trained on synthetic ones. Boards are drawn with 16 open-licensed
 piece sets (see `sets.json`), many board colours (plus random ones and wood/noise textures), real game positions
-(from `data/puzzles.json` and `data/explorer.json`) and random placements, last-move highlights, check glows, move
+(from `data/puzzles.json` and `data/openings.json`) and random placements, last-move highlights, check glows, move
 dots, arrows, coordinates printed on the squares, frames and fake app UI around the board; then rescaled
 (0.5×–2×), blurred and JPEG-compressed. Squares are cropped with a few percent of jitter, as the board finder is never
 pixel-perfect. Two piece sets (`kosal`, `spatial`) and five board colour schemes are held out for testing.

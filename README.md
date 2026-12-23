@@ -144,6 +144,8 @@ table. Filters in use show as chips; click one to remove it. *Fetch new* gets ev
   re-analysis* at a depth of your choice. It runs in the background; *Stop* in the top bar cancels.
 - Board overlays you can toggle: best-move arrow, threat/refutation arrows, hanging pieces, pins, undefended
   pieces, pieces attacked by cheaper ones, and live engine lines (top 3). Press **Space** to play the engine's best move.
+- **Current opening**: the name and ECO code of the position on the board, updated as you step through a game, a
+  variation or a free board, with a *Learn →* link to its lines in the opening trainer.
 - **Explorer** (the third tab):
   - In the opening it shows what Lichess players chose in this position — how often each move was played and how
     White / draw / Black scored — filterable by rating band. Click a move to play it. This works offline: it's a
@@ -167,14 +169,31 @@ table. Filters in use show as chips; click one to remove it. *Fetch new* gets ev
 - Keyboard: ← → step, ↑ ↓ start/end, F flip, Space plays the best move (as on chess.com), Esc leave a variation.
 
 **Library**
-- Filter by time control (bullet/blitz/rapid/classical/daily), period (last 7/30/90/365 days), result, colour, search,
+- Filter by time control (bullet/blitz/rapid/classical/daily), period (last 7/30/90/365 days), result, colour, opening, search,
   and by move type: only games where you played a **Brilliant**, **Great**, **Blunder** or **Miss** move. The
   *Highlights* column shows your !! and ! moves — click one to jump straight to it.
+- **Search by opening**: type a name in any word order ("sicilian najdorf"), an ECO code ("B90") or moves ("e4 c6"). It lists
+  the matching openings in your games; pick one to filter by it, or click an opening in the table. A game counts for
+  every opening it passed through, so a Najdorf also shows up under Sicilian Defense.
 - Click any column header to sort (click again to reverse): date, opponent rating, result, type, opening, moves,
   accuracy, opponent accuracy, estimated Elo, blunders. Tick games (Shift-click for a range) to analyze, export or delete just those.
 - *Analyze unanalyzed* runs the whole list in the background, using all CPU cores.
 - *Practice these games*: opens Practice for the games shown.
 - chess.com's own accuracy (when the game was reviewed there) is shown next to ours for comparison.
+
+**Openings** (Train → Openings): learn what an opening is for, then drill it
+- 34 written courses: main openings for White and Black (London, Italian, Queen's Gambit, Caro-Kann, French, Najdorf…)
+  and gambits and attacks (Alien, Martian, Fried Liver, Stafford, Evans, Englund…, and the Bxh7+ sacrifice against a
+  castled king, in the French and the London). Each has the objectives, middlegame plans, what to watch out for, an
+  honest engine verdict and how it scores on Lichess by rating.
+- *Learn*: play the line move by move. Every move is explained, and when the opponent makes a threat you are asked
+  what to do. A wrong move is judged by the engine, with the reason.
+- *Drill*: the same lines without help. Three clean runs in a row and a line counts as mastered. *Drill what I've
+  learned* mixes lines from all your openings.
+- *Play it out*: start where a line ends and play 12 moves against Maia or Stockfish. Each move is graded, and at the
+  end you see whether you turned the opening into an advantage.
+- Search finds the other named openings too (3,800+). Their lines are built from the moves strong players choose on
+  Lichess, with the aims of each side but no written move-by-move notes.
 
 **Play** — play against **Maia**, a neural network trained on millions of human games that plays like a person at
 the rating you pick, mistakes included. Ratings are on the **chess.com rapid** scale (400–2500), converted to the Lichess
@@ -326,7 +345,9 @@ vendor/maia3/               Maia-3 5M (human-like play and the human-aware revie
                             the kernel's source is tools/maia-kernel/)
 vendor/chess.js             move generation / PGN parsing
 data/openings.json          opening names + book positions (built by tools/build-openings.mjs)
-data/explorer.json          opening tree: move popularity + results (built by tools/build-explorer.mjs)
+data/opening-lines.json     the moves of every named opening, for search (same tool)
+data/explorer.bin.gz        opening tree: move popularity + results by rating (built by tools/build-explorer.mjs)
+js/courses-*.js             the opening courses' text; node tests/courses.mjs checks every move with Stockfish
 vendor/fflate.js            zip reader for importing old data
 .github/workflows/pages.yml GitHub Pages deploy
 ```

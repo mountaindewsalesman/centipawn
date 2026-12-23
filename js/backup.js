@@ -94,7 +94,7 @@ export async function readSaveFiles(fileList) {
 function mergeKv(local, incoming) {
   const out = {};
   for (const [k, v] of Object.entries(incoming)) {
-    if (k === 'practiceResults') out[k] = { ...(v || {}), ...(local[k] || {}) };
+    if (k === 'practiceResults' || k === 'openingProgress') out[k] = { ...(v || {}), ...(local[k] || {}) };
     else if (k === 'settings') { if (!local.settings || (!local.settings.ccUser && !local.settings.liUser && !local.settings.names)) out[k] = v; }
     else if (local[k] === undefined) out[k] = v;
   }

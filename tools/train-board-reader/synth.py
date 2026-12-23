@@ -95,8 +95,8 @@ def load_fens():
         fens = []
         with open(os.path.join(REPO, 'data', 'puzzles.json')) as f:
             fens += [p[1] for p in json.load(f)['puzzles']]
-        with open(os.path.join(REPO, 'data', 'explorer.json')) as f:
-            fens += list(json.load(f)['pos'].keys())
+        with open(os.path.join(REPO, 'data', 'openings.json')) as f:
+            fens += json.load(f)['book']
         _fens = fens
     return _fens
 

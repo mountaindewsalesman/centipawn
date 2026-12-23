@@ -21,6 +21,7 @@ import { Store, saveFile, annotatedPgn, gameFileBase } from './storage.js';
 import { renderExplorerBox, loadExplorer, explorerMoves } from './explorer.js';
 import { probe, cached, inTablebase, judgeWithTablebase, tbEval } from './tablebase.js';
 import { pickScreenshot } from './screenshot.js';
+import { courseFor, openingLink } from './trainer.js';
 
 const R = {
   game: null,
@@ -338,6 +339,14 @@ export function openBoard(fen, { orientation } = {}) {
   };
   openGame(g);
   if (orientation && orientation !== board.orientation) { board.setOrientation(orientation); render({ animate: false }); }
+}
+
+/** put moves from the starting position on the analysis board, as a line you can step through */
+export function openLine(ucis, { orientation } = {}) {
+  openBoard(null, { orientation });
+  const moves = movesFrom(R.game.startFen, ucis);
+  if (moves.length) { addLine(null, 0, moves); render({ animate: false }); reEvalVariation(); }
+  location.hash = '#/analysis';
 }
 
 export const currentGame = () => R.game;
@@ -878,11 +887,22 @@ function renderPlayers() {
   $('#topPlayer').innerHTML = bar(bottom === 'w' ? 'b' : 'w');
 }
 
+/** the opening of the position on the board (of the whole game while you're at its start), with the way to study it */
+function openingRow() {
+  const g = R.game;
+  let fens = historyFens();
+  if (fens.length < 2) fens = [g.startFen, ...g.moves.map((m) => m.after)];
+  const op = identifyOpening(fens);
+  if (!op) return '';
+  const c = courseFor(fens);
+  return `<div class="op-now"><span class="eco">${esc(op.eco)}</span><b title="${esc(op.name)}">${esc(op.name)}</b>
+    <a href="${c ? '#/openings/' + encodeURIComponent(c.id) : openingLink(op)}" title="${c ? `Open the ${esc(c.name)} course` : 'Study this opening'}">Learn →</a></div>`;
+}
+
 function renderHead() {
   const g = R.game;
   const head = $('#gameHead');
   const isBoard = g.source === 'board' || g.source === 'fen';
-  const op = g.analysis && g.analysis.summary.opening ? g.analysis.summary.opening : identifyOpening([g.startFen, ...g.moves.map((m) => m.after)]);
   const me = colorOf(g);
   const res = g.result === '1-0' ? '1–0' : g.result === '0-1' ? '0–1' : g.result === '1/2-1/2' ? '½–½' : '';
   // two lines: players, result and the buttons; then the details
@@ -905,10 +925,9 @@ function renderHead() {
     <div class="meta">
       ${g.moves.length ? `<span>${fmtDate(g.date, true)}</span>` : ''}
       ${g.timeClass !== 'unknown' ? `<span class="tc">${TC_ICON[g.timeClass] || ''} ${esc(g.timeControl ? fmtTc(g.timeControl) : g.timeClass)}</span>` : ''}
-      ${op ? `<span title="${esc(op.eco)}">${esc(op.name)}</span>` : ''}
       ${g.termination ? `<span>${esc(g.termination)}</span>` : ''}
       ${g.url ? `<a href="${esc(g.url)}" target="_blank" rel="noopener">View on ${g.source === 'lichess' ? 'lichess' : 'chess.com'} ↗</a>` : ''}
-    </div>`;
+    </div>${openingRow()}`;
   $$('[data-a]', head).forEach((b) => b.addEventListener('click', () => { const m = b.closest('details'); if (m) m.open = false; headAction(b.dataset.a); }));
 }
 

@@ -8,7 +8,7 @@ import { Store, saveFile, pickFiles, annotatedPgn } from './storage.js';
 import { enqueue, isQueued, jobState } from './jobs.js';
 import { hasHuman } from './human.js';
 import { rescoreStale } from './rescore.js';
-import { identifyOpening } from './openings.js';
+import { identifyOpening, openingsAlong, norm, hasWords, asMoves, startsWithMoves } from './openings.js';
 import { badgeSvg } from './classes.js';
 import { openBoard } from './review.js';
 import { histChart, seriesChart, medianOf } from './graph.js';
@@ -55,6 +55,13 @@ const openingName = (g) => {
   return g._op;
 };
 
+/** every named opening a game went through, general to specific: a Najdorf is also found under "Sicilian Defense" */
+const openingsOf = (g) => g._ops || (g._ops = openingsAlong([g.startFen, ...g.moves.slice(0, 40).map((m) => m.after)]));
+/** the opening and everything named under it: "Italian Game" covers "Italian Game: Giuoco Piano" */
+const under = (name, of) => name === of || (name.startsWith(of) && ':,'.includes(name[of.length]));
+const hasOpening = (g, name) => openingsOf(g).some((o) => under(o.name, name)) || under(openingName(g), name);
+const openingText = (g) => g._ot || (g._ot = norm(openingsOf(g).map((o) => `${o.name} ${o.eco}`).concat(openingName(g), (g.headers && g.headers.ECO) || '').join(' ')));
+
 // summaries from older versions may lack fields until they're re-scored, so read them defensively
 const sideSummary = (g, c) => (g.analysis && g.analysis.summary && g.analysis.summary[c]) || {};
 export function myAcc(g) {
@@ -86,9 +93,13 @@ export function filterGames(f = S.settings.lib, { sort = true, account = f === S
   if (f.result && f.result !== 'all') gs = gs.filter((g) => resultFor(g, colorOf(g)) === f.result);
   if (f.color && f.color !== 'all') gs = gs.filter((g) => colorOf(g) === f.color);
   if (f.has && f.has !== 'any') gs = gs.filter((g) => myMovesOf(g, f.has).length > 0);
+  if (f.opening) gs = gs.filter((g) => hasOpening(g, f.opening));
   if (f.q) {
-    const q = f.q.toLowerCase();
-    gs = gs.filter((g) => `${g.white} ${g.black} ${openingName(g)} ${g.event} ${g.timeControl}`.toLowerCase().includes(q));
+    // moves ("e4 c6 d4"), or words in any order; an opening is found by every name the game passed through
+    const mv = asMoves(f.q), words = norm(f.q).split(' ').filter(Boolean), q = f.q.toLowerCase();
+    gs = gs.filter((g) => (mv && startsWithMoves(g.moves.map((m) => m.san), mv))
+      || (words.length && hasWords(`${norm(`${g.white} ${g.black} ${g.event}`)} ${openingText(g)}`, words))
+      || `${g.white} ${g.black} ${g.event} ${g.timeControl}`.toLowerCase().includes(q));
   }
   if (!sort) return gs;
   const { key, dir } = sortSpec();
@@ -156,7 +167,7 @@ function renderSelection() {
 
 // ---------------------------------------------------------------- filters shown as chips
 
-const NO_FILTER = { tc: 'all', period: '0', result: 'all', color: 'all', has: 'any' };
+const NO_FILTER = { tc: 'all', period: '0', result: 'all', color: 'all', has: 'any', opening: '' };
 
 /** the filters in use, each with a ✕, and how many of the account's games they leave */
 function renderChips(shown) {
@@ -170,6 +181,36 @@ function renderChips(shown) {
   box.innerHTML = on.map((k) => `<button class="chip" data-chip="${k}" title="Remove this filter">${esc(name(k))}<span aria-hidden="true">✕</span></button>`).join('')
     + (lib.q ? `<button class="chip" data-chip="q" title="Clear the search">“${esc(lib.q)}”<span aria-hidden="true">✕</span></button>` : '')
     + `<span class="muted small">${shown} of ${all} games</span>${on.length + !!lib.q > 1 ? '<button class="link-btn" data-chip="*">Clear all</button>' : ''}`;
+}
+
+/** the openings of your games with how many games went through each: [{ name, n }], most played first */
+function openingCounts() {
+  const n = new Map();
+  for (const g of filterGames({ ...S.settings.lib, q: '', opening: '' }, { sort: false, account: currentAccount() })) {
+    const names = new Set();
+    for (const { name } of openingsOf(g)) { const i = name.indexOf(':'); names.add(name); if (i > 0) names.add(name.slice(0, i)); }
+    for (const x of names) n.set(x, (n.get(x) || 0) + 1);
+  }
+  return [...n].map(([name, k]) => ({ name, n: k })).sort((a, b) => b.n - a.n || a.name.length - b.name.length);
+}
+const VAGUE = /^(King's Pawn( Game)?|Queen's Pawn( Game)?|King's Knight Opening(: Normal Variation)?|Indian Defense|Open Game)$/;
+
+function pickOpening(name) { S.settings.lib.opening = name; saveSettings(); renderLibrary(); }
+
+/** openings among your games that match what's typed in the search box */
+function suggestOpenings() {
+  const box = $('#opSuggest'), q = $('#searchBox').value.trim(), words = norm(q).split(' ').filter(Boolean);
+  const hits = words.length && !asMoves(q) && document.activeElement === $('#searchBox') ? openingCounts().filter((o) => hasWords(norm(o.name), words)).slice(0, 7) : [];
+  box.classList.toggle('hidden', !hits.length);
+  box.innerHTML = hits.map((o) => `<button type="button" data-op="${esc(o.name)}"><span>${esc(o.name)}</span><span class="muted">${o.n} game${o.n === 1 ? '' : 's'}</span></button>`).join('');
+}
+
+/** the Opening menu in the filter panel: your families, most played first */
+function renderOpeningFilter() {
+  const cur = S.settings.lib.opening || '';
+  const fams = openingCounts().filter((o) => !o.name.includes(':') && !VAGUE.test(o.name)).slice(0, 40);
+  $('#fpOpening').innerHTML = `<option value="">Any opening</option>${cur && !fams.some((o) => o.name === cur) ? `<option>${esc(cur)}</option>` : ''}${fams.map((o) => `<option value="${esc(o.name)}">${esc(o.name)} (${o.n})</option>`).join('')}`;
+  $('#fpOpening').value = cur;
 }
 
 function clearFilter(k) {
@@ -244,7 +285,7 @@ export function renderLibrary() {
       <td>${who}</td>
       <td><span class="res ${res || 'draw'}">${resTxt}</span></td>
       <td class="c-p6"><span class="tc">${TC_ICON[g.timeClass] || TC_ICON.unknown} ${esc(g.timeControl ? fmtTc(g.timeControl) : g.timeClass)}</span></td>
-      <td class="hide-sm c-p2"><div class="opening-cell" title="${esc(openingName(g))}">${esc(openingName(g))}</div></td>
+      <td class="hide-sm c-p2"><div class="opening-cell" title="${esc(openingName(g))}">${openingName(g) ? `<button class="op-link" data-act="opening" title="${esc(openingName(g))}: show only games with this opening">${esc(openingName(g))}</button>` : ''}</div></td>
       <td class="num c-p4">${Math.ceil(g.moves.length / 2)}</td>
       <td class="acc-cell">${accCell}</td>
       <td class="num c-acpl">${myAcpl(g) ?? ''}</td>
@@ -525,7 +566,7 @@ async function runFetch(kind, { recent = false } = {}) {
     if (games.length) {
       // show what was just fetched: switch to that account and clear the filters that would hide some of it
       const lib = S.settings.lib;
-      Object.assign(lib, { tc: 'all', result: 'all', color: 'all', has: 'any', q: '' });
+      Object.assign(lib, { tc: 'all', result: 'all', color: 'all', has: 'any', opening: '', q: '' });
       const spanDays = since ? Math.ceil((Date.now() - since) / 86400000) : days;
       lib.period = String(spanDays <= 7 ? 7 : spanDays <= 30 ? 30 : spanDays <= 90 ? 90 : spanDays <= 365 ? 365 : 0);
       $('#searchBox').value = '';
@@ -628,7 +669,7 @@ export function initLibrary() {
   // the filter popover and the ⋯ menu close on Esc or a click elsewhere
   const pop = $('#filterPop'), more = $('#libActions .more');
   const showPop = (on) => { pop.classList.toggle('hidden', !on); $('#filterBtn').setAttribute('aria-expanded', on); };
-  $('#filterBtn').addEventListener('click', () => showPop(pop.classList.contains('hidden')));
+  $('#filterBtn').addEventListener('click', () => { if (pop.classList.contains('hidden')) renderOpeningFilter(); showPop(pop.classList.contains('hidden')); });
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.pop-wrap')) showPop(false);
     if (more.open && (!more.contains(e.target) || e.target.closest('.menu button'))) more.open = false;
@@ -664,7 +705,26 @@ export function initLibrary() {
     renderLibrary();
   });
   let qt;
-  $('#searchBox').addEventListener('input', (e) => { clearTimeout(qt); qt = setTimeout(() => setF('q', e.target.value.trim()), 150); });
+  $('#searchBox').addEventListener('input', (e) => { clearTimeout(qt); qt = setTimeout(() => { setF('q', e.target.value.trim()); suggestOpenings(); }, 150); });
+  $('#searchBox').addEventListener('focus', suggestOpenings);
+  $('#searchBox').addEventListener('keydown', (e) => {
+    const box = $('#opSuggest');
+    if (e.key === 'Escape') box.classList.add('hidden');
+    else if (e.key === 'ArrowDown' && !box.classList.contains('hidden')) { e.preventDefault(); $('button', box)?.focus(); }
+  });
+  $('#opSuggest').addEventListener('keydown', (e) => {
+    const to = e.key === 'ArrowDown' ? document.activeElement.nextElementSibling : e.key === 'ArrowUp' ? document.activeElement.previousElementSibling || $('#searchBox') : null;
+    if (e.key === 'Escape') { $('#searchBox').focus(); $('#opSuggest').classList.add('hidden'); } else if (to) { e.preventDefault(); to.focus(); }
+  });
+  $('#opSuggest').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-op]');
+    if (!b) return;
+    S.settings.lib.q = ''; $('#searchBox').value = '';
+    $('#opSuggest').classList.add('hidden');
+    pickOpening(b.dataset.op);
+  });
+  $('#fpOpening').addEventListener('change', (e) => pickOpening(e.target.value));
+  document.addEventListener('click', (e) => { if (!e.target.closest('.search-wrap')) $('#opSuggest').classList.add('hidden'); });
 
   $('#analyzeAll').addEventListener('click', () => {
     const ids = filterGames().filter((g) => !g.analysis).map((g) => g.id);
@@ -775,6 +835,7 @@ export function initLibrary() {
     const jump = e.target.closest('[data-jump]');
     if (jump) { location.hash = `#/game/${encodeURIComponent(id)}/${jump.dataset.jump}`; return; }
     const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'opening') { pickOpening(e.target.closest('[data-act]').textContent); return; }
     if (act === 'analyze') { enqueue([id], { depth: S.settings.depth, front: true }); renderLibrary(); return; }
     location.hash = '#/game/' + encodeURIComponent(id);
   });

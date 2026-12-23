@@ -17,7 +17,7 @@ Legend: ☐ not started · ◐ in progress · ☑ done (merged into `claude/gift
 
 ## Where your data lives (answer to #7)
 
-- **It's not in the repo, and you didn't push it.** The committed `data/openings.json` and `data/explorer.json` are
+- **It's not in the repo, and you didn't push it.** The committed `data/openings.json` and `data/explorer.bin.gz` are
   static opening tables that ship with the app. They hold none of your games.
 - The old launcher (`server.py`) mirrors your library to **`~/.chess-analyzer/`** in your home folder:
   `games/*.json` for games and `kv/*.json` for settings, repertoire and practice progress. It also keeps a copy in the
@@ -91,3 +91,12 @@ Screenshot reader results: 99.98% of squares and 99.0% of positions exactly righ
 | 33 | Quieter review panel | ☑ | Verdict, short reason, better line; the rest behind More / More about this game (remembered) |
 | 34 | Simpler Games page | ☑ | Search, one Filter button with removable chips, Add games dialog, Fetch new, ⋯ menu. Also fixed: the table collapsed on phones |
 | 35 | Four tabs instead of seven | ☑ | Games, Analysis, Train (Your games, Puzzles, Play), Insights (Your play, Scout). Old links still work |
+
+## Round 7
+| # | Task | Status | Notes |
+|---|------|--------|-------|
+| 36 | Search games by opening | ☑ | Name (any word order), ECO or moves; suggestions with counts, a filter and chip, clickable openings in the table |
+| 37 | Deeper, newer opening database | ☑ | Lichess games from November 2026 (was January 2016): 50,000 positions instead of 30,000, up to 16 moves deep, in a 1.5 MB file instead of 7.5 MB. Names updated to the current lichess list (3,865). Masters games can be looked up online |
+| 38 | Current opening on the Analysis board | ☑ | Name and ECO follow the position, in games, variations and free analysis; links to the trainer |
+| 39 | Opening trainer (Train → Openings) | ☑ | 34 written courses, 162 lines: objectives, plans, threats to answer, Learn / Drill / Play it out vs Maia. Any other named opening gets lines from Lichess data. `node tests/courses.mjs` checks each taught move with Stockfish |
+| 40 | Gambits and attacks | ☑ | Alien, Martian, Fried Liver, King's, Evans, Danish, Smith-Morra, Halloween, Nakhmanson, Tennison, Stafford, Englund, Budapest, Benko, Fishing Pole, Légal, and Bxh7+ in the French and London |
