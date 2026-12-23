@@ -47,14 +47,16 @@ export async function evaluatePositions(game, pool, opts = {}) {
 export async function analyzeGame(game, pool, opts = {}) {
   await loadOpenings();
   const { onProgress, human } = opts;
+  import('./rescore.js').then((r) => r.warmReview());
   let H = null, policies = null, elo = null;
   if (human) {
     // Maia reads every position while Stockfish works
     H = await import('./human.js');
     elo = H.gameElos(game);
     policies = H.policyPass(game, elo);
+    policies.catch(() => {}); // (a cancelled analysis is reported by the engine pass)
   }
-  const split = human ? 0.8 : 1;
+  const split = human ? 0.6 : 1; // the engine pass is about 60% of the work
   const positions = await evaluatePositions(game, pool, { ...opts, onProgress: onProgress && ((p) => onProgress(p * split)) });
   // keep stored lines compact
   for (const p of positions) for (const l of p.lines) l.pv = l.pv.slice(0, 12);

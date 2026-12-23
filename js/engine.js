@@ -3,6 +3,10 @@
 
 const ENGINE_URL = 'vendor/stockfish/stockfish-19-lite-single.js';
 
+// A search that prints nothing for this long is told to stop (it then returns what it has); an engine that doesn't
+// react to that, or crashes, is replaced and its job given to the next one — so a review can't hang on it.
+const QUIET_MS = 120000, STOP_MS = 10000, LOAD_MS = 90000;
+
 class EngineWorker {
   constructor() {
     this.worker = new Worker(ENGINE_URL);
@@ -12,7 +16,15 @@ class EngineWorker {
       for (const fn of this.listeners) fn(line);
     };
     this.busy = false;
-    this.ready = this._init();
+    this.dead = false;
+    this.lost = new Promise((_, reject) => {
+      this.kill = (why) => { if (this.dead) return; this.dead = true; this.worker.terminate(); reject(Object.assign(new Error(why), { engineLost: true })); };
+    });
+    this.lost.catch(() => {});
+    this.worker.onerror = (e) => { if (e.preventDefault) e.preventDefault(); this.kill('Stockfish crashed' + (e.message ? ': ' + e.message : '')); };
+    const slow = setTimeout(() => this.kill('Stockfish did not load'), LOAD_MS);
+    this.ready = Promise.race([this._init(), this.lost]).finally(() => clearTimeout(slow));
+    this.ready.catch(() => {});
   }
 
   send(cmd) { this.worker.postMessage(cmd); }
@@ -47,7 +59,13 @@ class EngineWorker {
     const multipv = job.multipv || 1;
     const lines = [];
     let lastDepth = 0;
+    let quiet = null;
+    const alive = () => {
+      clearTimeout(quiet);
+      if (!job.infinite) quiet = setTimeout(() => { this.stop(); quiet = setTimeout(() => this.kill('Stockfish stopped responding'), STOP_MS); }, QUIET_MS);
+    };
     const onLine = (line) => {
+      if (quiet) alive();
       if (!line.startsWith('info ') || !line.includes(' pv ')) return;
       if (line.includes('lowerbound') || line.includes('upperbound')) return;
       const info = parseInfo(line);
@@ -64,9 +82,14 @@ class EngineWorker {
     if (job.infinite) this.send('go infinite' + only);
     else if (job.movetime) this.send('go movetime ' + job.movetime + (job.depth ? ' depth ' + job.depth : '') + only);
     else this.send('go depth ' + (job.depth || 16) + only);
-    const best = await done;
-    this.listeners.delete(onLine);
-    this.busy = false;
+    alive();
+    let best;
+    try { best = await Promise.race([done, this.lost]); } finally {
+      clearTimeout(quiet);
+      quiet = null;
+      this.listeners.delete(onLine);
+      this.busy = false;
+    }
     const out = lines.filter(Boolean);
     return { lines: out, bestmove: best.split(' ')[1] };
   }
@@ -153,7 +176,14 @@ export class EnginePool {
         // a search stopped by cancelAll returns early with shallow results — don't use them
         if (gen !== this.generation && !task.priority) task.reject(new Error('cancelled'));
         else task.resolve(r);
-      }, task.reject).finally(() => { w.current = null; this._pump(); });
+      }, (e) => {
+        if (!e.engineLost) { task.reject(e); return; }
+        // replace the engine and give the position one more try
+        this.workers = this.workers.filter((x) => x !== w);
+        if (gen !== this.generation && !task.priority) task.reject(new Error('cancelled'));
+        else if (task.retried) task.reject(e);
+        else { task.retried = true; task.gen = this.generation; this.queue.unshift(task); this._ensure(); }
+      }).finally(() => { w.current = null; w.busy = false; this._pump(); });
     }
   }
 
@@ -177,7 +207,7 @@ export class LiveEngine {
   }
 
   async start(fen, { multipv = 3, depth = 22, onInfo }) {
-    if (!this.w) this.w = new EngineWorker();
+    if (!this.w || this.w.dead) this.w = new EngineWorker();
     const token = ++this.token;
     if (this.running) { this.w.stop(); await this.running.catch(() => {}); }
     if (token !== this.token) return null;

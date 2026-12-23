@@ -74,35 +74,52 @@ export function clockPenalty(sec) {
 }
 
 // A few workers, so game reviews (one policy per position) don't take long; Play only ever needs one at a time.
+// Requests wait in a queue here and each worker gets one at a time, so a cancelled review leaves nothing behind and
+// a bot's move never waits for a review. The first worker loads (and caches) the model before the others start.
 const POOL = Math.max(1, Math.min(3, Math.floor(((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4) / 3)));
+const STALL_MS = 25000; // no sign of life for this long (while loading: no new data) = give up on the worker
 const workers = [];
+let queue = [];
 let seq = 0;
-const pending = new Map();
 
 function spawn() {
   const w = new Worker(new URL('./maia-worker.js', import.meta.url), { type: 'module' });
-  w.busy = 0;
+  w.job = null;
+  w.ready = false;
+  w.fail = (why) => {
+    clearTimeout(w.timer);
+    w.terminate();
+    const i = workers.indexOf(w);
+    if (i >= 0) workers.splice(i, 1);
+    const lost = w.job ? [w.job] : [];
+    // the model couldn't be loaded: whatever is waiting would fail the same way, so don't make it wait for that
+    if (!w.ready && !workers.some((x) => x.ready)) { lost.push(...queue); queue = []; }
+    for (const j of lost) j.reject(new Error(why));
+    pump();
+  };
+  w.alive = () => { clearTimeout(w.timer); if (w.job || !w.ready) w.timer = setTimeout(() => w.fail('Maia stopped responding'), STALL_MS); };
   w.onmessage = (e) => {
-    const p = pending.get(e.data.id);
-    if (!p) return;
-    pending.delete(e.data.id);
-    w.busy--;
-    if (e.data.error) p.reject(new Error(e.data.error)); else p.resolve(e.data);
+    if (e.data.ready) w.ready = true;
+    const j = w.job;
+    if (j && e.data.id === j.id) { w.job = null; if (e.data.error) j.reject(new Error(e.data.error)); else j.resolve(e.data); }
+    w.alive();
+    if (e.data.failed) w.fail(e.data.failed); else pump();
   };
-  w.onerror = (e) => {
-    for (const [id, p] of pending) if (p.w === w) { pending.delete(id); p.reject(new Error(e.message || 'Maia failed to load')); }
-    workers.splice(workers.indexOf(w), 1);
-  };
+  w.onerror = (e) => w.fail(e.message || 'Maia failed to load');
   workers.push(w);
+  w.alive();
   return w;
 }
 
-/** the least busy worker (spawning up to POOL of them) */
-function ensure() {
-  const idle = workers.find((w) => !w.busy);
-  if (idle) return idle;
-  if (workers.length < POOL) return spawn();
-  return workers.reduce((a, b) => (b.busy < a.busy ? b : a));
+function pump() {
+  while (queue.length) {
+    let w = workers.find((x) => !x.job);
+    if (!w && workers.length < POOL && workers.every((x) => x.ready)) w = spawn();
+    if (!w) return;
+    w.job = queue.shift();
+    w.postMessage({ id: w.job.id, ...w.job.msg });
+    w.alive();
+  }
 }
 
 /** tests (Node, no workers): answer requests in-process with `fn(msg)` → same shape as the worker's reply */
@@ -111,13 +128,19 @@ export function setMaiaBackend(fn) { backend = fn; }
 
 function ask(msg) {
   if (backend) return Promise.resolve().then(() => backend(msg));
-  const w = ensure();
-  const id = ++seq;
-  w.busy++;
   return new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject, w });
-    w.postMessage({ id, ...msg });
+    const job = { id: ++seq, msg, resolve, reject };
+    if (msg.kind === 'policy') queue.push(job); else queue.unshift(job); // a bot's move goes first
+    if (!workers.length) spawn();
+    pump();
   });
+}
+
+/** drop the review requests that are still waiting (a cancelled analysis) */
+export function cancelMaia() {
+  const drop = queue.filter((j) => j.msg.kind === 'policy');
+  queue = queue.filter((j) => j.msg.kind !== 'policy');
+  for (const j of drop) j.reject(new Error('cancelled'));
 }
 
 /** start loading the model early (e.g. when the Play tab opens) */

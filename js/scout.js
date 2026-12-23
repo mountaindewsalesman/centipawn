@@ -2,6 +2,7 @@
 import { S, $, $$, esc, toast, saveSettings } from './state.js';
 import { fetchChessCom, fetchLichess, apiFetch } from './games.js';
 import { analyzeGame } from './analyzer.js';
+import { cancelMaia } from './maia.js';
 import { Store } from './storage.js';
 import { THEMES } from './themes.js';
 
@@ -30,7 +31,7 @@ export function initScout() {
     syncSegs();
   }));
   $('#scForm').addEventListener('submit', (e) => { e.preventDefault(); run(); });
-  $('#scStop').addEventListener('click', () => { SC.cancel = true; S.pool.cancelAll(); });
+  $('#scStop').addEventListener('click', () => { SC.cancel = true; S.pool.cancelAll(); cancelMaia(); });
 }
 
 function syncSegs() {

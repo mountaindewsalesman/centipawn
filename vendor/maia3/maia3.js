@@ -12,6 +12,7 @@
 // two learned embeddings).
 
 import { Chess } from '../chess.js';
+import { SIMD, RELAXED } from './maia3-kernel.js';
 
 // ---------------------------------------------------------------- encode
 
@@ -148,7 +149,47 @@ function halfToFloat(src) {
 const RMS_EPS = 1.1920928955078125e-7; // torch RMSNorm default (float32 epsilon)
 const LN_EPS = 1e-5;
 
+// The heavy loops run in WebAssembly SIMD when the browser has it (about 10× faster; tools/maia-kernel/kernel.c).
+// The tensors it needs then live in the WebAssembly memory, matrices packed for the SIMD product; `W.at` maps a
+// tensor to its offset there. Without SIMD everything falls back to the plain JS loops below.
+let W = null;
+
+/** memory for the kernels, with room for `floats` numbers — null if WebAssembly SIMD isn't available */
+function startKernel(floats) {
+  for (const b64 of [RELAXED, SIMD]) {
+    try {
+      const code = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const base = 65536; // below it: the kernels' own stack and constants
+      const memory = new WebAssembly.Memory({ initial: Math.ceil((base + floats * 4) / 65536) + 1 });
+      const fn = new WebAssembly.Instance(new WebAssembly.Module(code), { env: { memory } }).exports;
+      let top = base;
+      return {
+        fn,
+        alloc(n) { const a = new Float32Array(memory.buffer, top, n); top += Math.ceil(n / 4) * 16; return a; },
+        put(src) { const a = this.alloc(src.length); a.set(src); return a; },
+        /** a weight matrix [outDim, inDim], packed */
+        matrix(src, inDim) {
+          const mark = top + Math.ceil(src.length / 4) * 16;
+          const out = this.alloc(src.length);
+          const tmp = this.put(src);
+          fn.pack(out.byteOffset, tmp.byteOffset, inDim, src.length / inDim);
+          top = mark;
+          return out;
+        },
+      };
+    } catch { /* try the next build */ }
+  }
+  return null;
+}
+
 function buildNet(cfg, t) {
+  let floats = 0, biggest = 0;
+  for (const a of t.values()) { floats += a.length + 4; biggest = Math.max(biggest, a.length); }
+  W = startKernel(floats + biggest + 64 * (6 * cfg.dimVit + cfg.mlpDim + 2 * cfg.headHidDim) + cfg.numHeads * (4096 + cfg.gabGenSize) + 1024);
+  // matrices and vectors the kernels read, and their scratch space
+  const mat = (a, inDim) => (W ? W.matrix(a, inDim) : a);
+  const vec = (a) => (W ? W.put(a) : a);
+  const room = (n) => (W ? W.alloc(n) : new Float32Array(n));
   const get = (name) => {
     const v = t.get(name);
     if (!v) throw new Error(`maia: missing tensor ${name}`);
@@ -167,12 +208,12 @@ function buildNet(cfg, t) {
       ln1W: get(p + 'self_attn.ln1.weight'), ln1B: get(p + 'self_attn.ln1.bias'),
       gabW3: get(p + 'self_attn.sm3.weight'), gabB3: get(p + 'self_attn.sm3.bias'),
       ln2W: get(p + 'self_attn.ln2.weight'), ln2B: get(p + 'self_attn.ln2.bias'),
-      qkvW: get(p + 'self_attn.mha.in_proj_weight'),
-      outW: get(p + 'self_attn.mha.out_proj.weight'),
-      norm1: get(p + 'norm1.weight'),
-      ffW1: get(p + 'linear1.weight'), ffB1: get(p + 'linear1.bias'),
-      ffW2: get(p + 'linear2.weight'), ffB2: get(p + 'linear2.bias'),
-      norm2: get(p + 'norm2.weight'),
+      qkvW: mat(get(p + 'self_attn.mha.in_proj_weight'), d),
+      outW: mat(get(p + 'self_attn.mha.out_proj.weight'), d),
+      norm1: vec(get(p + 'norm1.weight')),
+      ffW1: mat(get(p + 'linear1.weight'), d), ffB1: vec(get(p + 'linear1.bias')),
+      ffW2: mat(get(p + 'linear2.weight'), cfg.mlpDim), ffB2: vec(get(p + 'linear2.bias')),
+      norm2: vec(get(p + 'norm2.weight')),
     });
   }
   const h = cfg.headHidDim;
@@ -180,20 +221,20 @@ function buildNet(cfg, t) {
     cfg,
     eloLow: get('elo_embedding_low.weight'), eloHigh: get('elo_embedding_high.weight'),
     tokT, tokB: get('token_projection.bias'),
-    gabShared: get('gab_shared_weight'),
+    gabShared: mat(get('gab_shared_weight'), cfg.gabGenSize),
     blocks,
     normW: get('transformer.norm.weight'), normB: get('transformer.norm.bias'),
     lastLnW: get('last_ln.weight'), lastLnB: get('last_ln.bias'),
     valHidW: get('fc_value_hid.weight'), valHidB: get('fc_value_hid.bias'),
     valW: get('fc_value.weight'), valB: get('fc_value.bias'),
-    sqFromW: get('proj_sq_from.weight'), sqToW: get('proj_sq_to.weight'),
+    sqFromW: mat(get('proj_sq_from.weight'), d), sqToW: mat(get('proj_sq_to.weight'), d),
     promoW: get('promo_bias_proj.weight'),
     s: {
-      x: new Float32Array(64 * d), qkv: new Float32Array(64 * 3 * d), attn: new Float32Array(64 * d),
-      tmp: new Float32Array(64 * d), ff: new Float32Array(64 * cfg.mlpDim),
-      bias: new Float32Array(cfg.numHeads * 4096), row: new Float64Array(64), mean: new Float64Array(d),
-      g1: new Float32Array(cfg.gabIntermediateDim), g2: new Float32Array(cfg.numHeads * cfg.gabGenSize),
-      eloVec: new Float32Array(d), sqFrom: new Float32Array(64 * h), sqTo: new Float32Array(64 * h),
+      x: room(64 * d), qkv: room(64 * 3 * d), attn: room(64 * d),
+      tmp: room(64 * d), ff: room(64 * cfg.mlpDim),
+      bias: room(cfg.numHeads * 4096), row: new Float64Array(64), mean: new Float64Array(d),
+      g1: new Float32Array(cfg.gabIntermediateDim), g2: room(cfg.numHeads * cfg.gabGenSize),
+      eloVec: new Float32Array(d), sqFrom: room(64 * h), sqTo: room(64 * h),
       vHid: new Float32Array(h), active: new Int32Array(64 * cfg.history), counts: new Int32Array(64),
     },
   };
@@ -214,6 +255,7 @@ function erf(x) {
 
 /** out[r, o] = sum_i x[r, i] * W[o, i] (+ bias[o]); W is [outDim, inDim]. 2 rows × 4 outputs per step. */
 function linear(out, x, rows, inDim, w, bias, outDim) {
+  if (W) { W.fn.linear(out.byteOffset, x.byteOffset, rows, inDim, w.byteOffset, bias ? bias.byteOffset : 0, outDim); return; }
   for (let r = 0; r < rows; r += 2) {
     const x0 = r * inDim, x1 = x0 + inDim, o0 = r * outDim, o1 = o0 + outDim;
     for (let o = 0; o < outDim; o += 4) {
@@ -256,6 +298,7 @@ function layerNormVec(v, off, n, w, b) {
 
 /** x = RMSNorm(x + add) per row, in place */
 function addRmsNorm(x, add, d, w) {
+  if (W) { W.fn.add_rms_norm(x.byteOffset, add.byteOffset, d, w.byteOffset); return; }
   for (let r = 0; r < 64; r++) {
     const off = r * d;
     let ss = 0;
@@ -283,6 +326,7 @@ function gabBias(net, blk) {
   for (let i = 0; i < heads * gen; i++) s.g2[i] = gelu(s.g2[i]);
   layerNormVec(s.g2, 0, heads * gen, blk.ln2W, blk.ln2B);
   const g = net.gabShared, bias = s.bias, y = s.g2;
+  if (W) { linear(bias, y, heads, gen, g, null, 4096); return; }
   for (let o = 0; o < 4096; o++) {
     const go = o * gen;
     for (let h = 0; h < heads; h++) {
@@ -300,6 +344,7 @@ function attention(net) {
   const d = cfg.dimVit, heads = cfg.numHeads, hd = d / heads, stride = 3 * d;
   const scale = 1 / Math.sqrt(hd);
   const qkv = s.qkv, bias = s.bias, row = s.row, out = s.attn;
+  if (W) { W.fn.attention(out.byteOffset, qkv.byteOffset, bias.byteOffset, d, heads); return; }
   for (let h = 0; h < heads; h++) {
     const qOff = h * hd, kOff = d + h * hd, vOff = 2 * d + h * hd, bOff = h * 4096;
     for (let i = 0; i < 64; i++) {
@@ -364,7 +409,7 @@ function forward(net, eloSelf, eloOppo) {
     linear(s.tmp, s.attn, 64, d, blk.outW, null, d);
     addRmsNorm(x, s.tmp, d, blk.norm1);
     linear(s.ff, x, 64, d, blk.ffW1, blk.ffB1, cfg.mlpDim);
-    for (let i = 0; i < s.ff.length; i++) s.ff[i] = gelu(s.ff[i]);
+    if (W) W.fn.gelu(s.ff.byteOffset, s.ff.length); else for (let i = 0; i < s.ff.length; i++) s.ff[i] = gelu(s.ff[i]);
     linear(s.tmp, s.ff, 64, cfg.mlpDim, blk.ffW2, blk.ffB2, d);
     addRmsNorm(x, s.tmp, d, blk.norm2);
   }

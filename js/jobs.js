@@ -2,6 +2,7 @@
 import { S, emit, toast } from './state.js';
 import { Store } from './storage.js';
 import { analyzeGame, addHumanData } from './analyzer.js';
+import { cancelMaia } from './maia.js';
 
 const queue = [];
 let running = null;
@@ -31,6 +32,7 @@ export function cancelJobs() {
   queue.length = 0;
   if (running) running.cancelled = true;
   S.pool.cancelAll();
+  cancelMaia();
   emit('job');
 }
 
@@ -46,7 +48,7 @@ async function pump() {
     running = { id, progress: 0, depth, kind, label: `${g.white} vs ${g.black}` };
     emit('job');
     try {
-      const onProgress = (p) => { if (running) { running.progress = p; emit('job-progress', { id, p }); } };
+      const onProgress = (p) => { if (running && running.id === id && p > running.progress) { running.progress = p; emit('job-progress', { id, p }); } };
       const rev = kind === 'human'
         ? await addHumanData(g, S.pool, { priority: front, onProgress })
         : await analyzeGame(g, S.pool, { depth, priority: front, onProgress, human: true }); // human data for every style, so switching styles is instant

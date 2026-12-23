@@ -40,7 +40,7 @@ export function policyPass(game, elo, onProgress) {
         const turn = fen.split(' ')[1];
         pol = (await maiaPolicy({ fen, history: maiaHistory(game.startFen, ucis.slice(0, i)), elo: elo[turn], oppElo: elo[opp(turn)] })).policy;
       }
-    } catch (e) { console.warn('maia', e); }
+    } catch (e) { if (e.message === 'cancelled') throw e; console.warn('maia', e); }
     done++;
     if (onProgress) onProgress(done / fens.length);
     return pol;
@@ -120,11 +120,28 @@ async function lineAt(game, prefix, fen, pv, mateIn, elo, firstRef, firstOwn) {
  * Adds human data to `positions` in place (see practical.js for the layout). `policies` may be a promise from
  * policyPass started earlier (so Maia runs while Stockfish works). Resolves when done.
  */
-export async function humanPass(game, positions, pool, { depth = 14, priority = false, policies, elo = gameElos(game), onProgress } = {}) {
+export async function humanPass(game, positions, engines, { depth = 14, priority = false, policies, elo = gameElos(game), onProgress } = {}) {
   const pols = await (policies || policyPass(game, elo, (p) => onProgress && onProgress(p * 0.5)));
+  if (!pols.some(Boolean)) {
+    // Maia couldn't run (its model didn't load): the review is engine-only, and is completed when next opened
+    if (positions[0]) positions[0].hm = { v: 0, elo, ref: REF_ELO, ok: false };
+    return positions;
+  }
   const ucis = game.moves.map((m) => m.uci);
   const startTurn = game.startFen.split(' ')[1];
   const dd = Math.max(10, Math.min(16, depth - 2));
+  // progress counts single engine searches; how many there will be is estimated until they're all queued
+  let searches = 0, finished = 0, expected = 1;
+  const pool = {
+    analyse: (job, o) => {
+      searches++;
+      return engines.analyse(job, o).then((r) => {
+        finished++;
+        if (onProgress) onProgress((policies ? 0 : 0.5) + (policies ? 1 : 0.5) * Math.min(1, finished / Math.max(expected, searches)));
+        return r;
+      });
+    },
+  };
   const refPolicy = async (fen, hist) => (await maiaPolicy({ fen, history: maiaHistory(game.startFen, hist), elo: REF_ELO, oppElo: REF_ELO })).policy;
   const mateIn = (e, side) => (e && e.mate !== undefined && e.mate !== 0 && (e.mate > 0) === (side === 'w') ? Math.abs(e.mate) : 0);
 
@@ -151,13 +168,10 @@ export async function humanPass(game, positions, pool, { depth = 14, priority = 
   });
 
   const extras = new Map(), refAt = new Map();
-  let done = 0;
-  const total = flagged.length + onlyMoves.length || 1;
-  const tick = () => { done++; if (onProgress) onProgress((policies ? 0 : 0.5) + (policies ? 1 : 0.5) * done / total); };
+  expected = Math.max(1, flagged.length * 3);
 
   const onlyJobs = onlyMoves.map(async (i) => {
-    try { refAt.set(i, trim(await refPolicy(game.moves[i].before, ucis.slice(0, i)), [game.moves[i].uci], 0.02)); } catch (e) { console.warn('maia', e); }
-    tick();
+    try { refAt.set(i, trim(await refPolicy(game.moves[i].before, ucis.slice(0, i)), [game.moves[i].uci], 0.02)); } catch (e) { if (e.message === 'cancelled') throw e; console.warn('maia', e); }
   });
 
   const flagJobs = flagged.map(async (i) => {
@@ -202,7 +216,6 @@ export async function humanPass(game, positions, pool, { depth = 14, priority = 
       await Promise.all(jobs);
     } catch (e) { if (e.message === 'cancelled') throw e; console.warn('human pass', e); }
     extras.set(i, x);
-    tick();
   });
   // 6. trickiness (see tricky.js): in positions where players at this level often play something other than a
   //    move the engine's lines show holding, the engine's verdict on their popular moves
@@ -234,6 +247,6 @@ export async function humanPass(game, positions, pool, { depth = 14, priority = 
     if (trick.has(i)) h.t = trick.get(i);
     if (h.p || h.x || h.r || h.t) pos.h = h; else delete pos.h;
   });
-  if (positions[0]) positions[0].hm = { v: HUMAN_VERSION, elo, ref: REF_ELO, ok: pols.some(Boolean) };
+  if (positions[0]) positions[0].hm = { v: pols.some(Boolean) ? HUMAN_VERSION : 0, elo, ref: REF_ELO, ok: pols.some(Boolean) };
   return positions;
 }

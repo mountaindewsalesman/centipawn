@@ -5,9 +5,30 @@ import { Chess } from '../vendor/chess.js';
 import { loadMaia, legalLogits, softmax } from '../vendor/maia3/maia3.js';
 
 let model = null;
-const ready = fetch(new URL('../vendor/maia3/maia3-5m.safetensors', import.meta.url))
-  .then((r) => { if (!r.ok) throw new Error(`Maia weights not found (${r.status})`); return r.arrayBuffer(); })
-  .then((buf) => { model = loadMaia(buf); });
+const WEIGHTS = new URL('../vendor/maia3/maia3-5m.safetensors', import.meta.url).href;
+const CACHE = 'maia3-5m-v1'; // rename when the weights change
+
+/** the model file (20 MB): from the browser's cache, else downloaded, reporting every chunk so a slow line isn't taken for a dead one */
+async function weights() {
+  const cache = await self.caches?.open(CACHE).catch(() => null);
+  const hit = await cache?.match(WEIGHTS).catch(() => null);
+  if (hit) return hit.arrayBuffer();
+  const r = await fetch(WEIGHTS);
+  if (!r.ok) throw new Error(`Maia weights not found (${r.status})`);
+  const parts = [];
+  for (const reader = r.body.getReader(); ;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value);
+    self.postMessage({ loading: true });
+  }
+  const blob = new Blob(parts);
+  await cache?.put(WEIGHTS, new Response(blob)).catch(() => {});
+  return blob.arrayBuffer();
+}
+
+const ready = weights().then((buf) => { model = loadMaia(buf); self.postMessage({ ready: true }); });
+ready.catch((e) => self.postMessage({ failed: String((e && e.message) || e) }));
 
 // Playstyles: how the move is drawn from Maia's human move probabilities.
 //  temperature < 1 sticks to the most typical moves, > 1 makes it more erratic; `bias` reweights certain moves.

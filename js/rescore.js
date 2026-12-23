@@ -23,6 +23,9 @@ function getWorker() {
   return worker || null;
 }
 
+/** start the worker (it loads the opening book) while the engine is still busy, so the last step is quick */
+export const warmReview = () => { getWorker(); };
+
 // the review needs to know which side (if any) is *you* for its wording
 // (and whether to judge moves human-aware or engine-strict)
 const strip = (g) => ({ ...g, analysis: null, _op: undefined, youColor: youColorOf(g), reviewStyle: S.settings.reviewStyle });
