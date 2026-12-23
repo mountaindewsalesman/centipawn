@@ -18,16 +18,14 @@
       <span>Centipawn</span>
     </a>
     <nav class="tabs" id="nav">
-      <a href="#/library" data-view="library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Games</a>
-      <a href="#/analysis" data-view="analysis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg>Analysis</a>
-      <a href="#/play" data-view="play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 20h6M10 16h4l1-6H9zM12 4v3M10.5 5.5h3"/></svg>Play</a>
-      <a href="#/practice" data-view="practice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.8" fill="currentColor"/></svg>Practice</a>
-      <a href="#/puzzles" data-view="puzzles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M19.44 7.85c-.05.32.06.65.29.88l1.57 1.57a2.4 2.4 0 0 1 0 3.4l-1.61 1.62a.98.98 0 0 1-.84.27c-.47-.07-.8-.48-.97-.92a2.5 2.5 0 1 0-3.21 3.21c.44.17.85.5.92.97a.98.98 0 0 1-.27.84l-1.61 1.6a2.4 2.4 0 0 1-3.41 0l-1.57-1.56a1.03 1.03 0 0 0-.88-.29c-.49.07-.84.5-1.02.97a2.5 2.5 0 1 1-3.24-3.24c.47-.18.9-.53.97-1.02a1.03 1.03 0 0 0-.29-.88L2.7 13.7a2.4 2.4 0 0 1 0-3.4L4.23 8.77c.24-.24.58-.35.92-.3.51.08.88.53 1.07 1.01a2.5 2.5 0 1 0 3.26-3.26c-.48-.2-.93-.56-1.01-1.07-.05-.34.06-.68.3-.92L10.3 2.7a2.4 2.4 0 0 1 3.4 0l1.57 1.57c.23.23.56.34.88.29.49-.07.84-.5 1.02-.97a2.5 2.5 0 1 1 3.24 3.24c-.47.18-.9.53-.97 1.02Z"/></svg>Puzzles</a>
-      <a href="#/scout" data-view="scout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>Scout</a>
-      <a href="#/insights" data-view="insights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l4-5 3 3 5-6"/></svg>Insights</a>
+      <a href="#/library" data-group="library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Games</a>
+      <a href="#/analysis" data-group="analysis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg>Analysis</a>
+      <a href="#/practice" data-group="train"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.8" fill="currentColor"/></svg>Train</a>
+      <a href="#/insights" data-group="insights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l4-5 3 3 5-6"/></svg>Insights</a>
     </nav>
+    <nav class="seg subnav hidden" id="subnav" aria-label="Pages of this tab"></nav>
     <div class="topbar-right">
-      <label class="acct-switch" title="Whose games the Games, Insights and Practice tabs show">
+      <label class="acct-switch" title="Whose games are shown">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
         <select id="acctSel" aria-label="Account"></select>
       </label>
@@ -42,95 +40,47 @@
   <main>
     <!-- ======================= LIBRARY ======================= -->
     <section id="view-library" class="view">
-      <aside class="import-col">
-        <div class="card">
-          <h3><span class="src-dot cc"></span>chess.com</h3>
-          <form id="ccForm" class="stack">
-            <input id="ccUser" placeholder="chess.com username" autocomplete="off" spellcheck="false">
-            <button class="btn primary" type="button" id="ccRecent" title="Every game since the newest chess.com game already in your library">Fetch recent</button>
-            <div class="row">
-              <label class="muted small" for="ccDays">Last</label>
-              <input id="ccDays" type="number" min="1" max="3650" value="30" class="num">
-              <span class="muted small">days</span>
-              <button class="btn grow" type="submit">Fetch</button>
-            </div>
-          </form>
-          <div class="fetch-filters" data-src="cc"></div>
-          <div class="muted small" id="ccMsg"></div>
-        </div>
-
-        <div class="card">
-          <h3>Paste PGN or FEN</h3>
-          <textarea id="pasteBox" rows="5" spellcheck="false" placeholder="Paste one or many PGN games, a FEN, or a lichess game link…"></textarea>
-          <div class="row">
-            <button class="btn primary grow" id="pasteImport">Import</button>
-            <button class="btn" id="fileImport" title="Open .pgn / .json files">Open file…</button>
-          </div>
-          <div class="muted small">Tip: you can also drop .pgn or backup .json files anywhere on the page.</div>
-        </div>
-
-        <details class="card">
-          <summary><h3><span class="src-dot li"></span>lichess</h3></summary>
-          <form id="liForm" class="stack">
-            <input id="liUser" placeholder="lichess username" autocomplete="off" spellcheck="false">
-            <button class="btn primary" type="button" id="liRecent" title="Every game since the newest lichess game already in your library">Fetch recent</button>
-            <div class="row">
-              <label class="muted small" for="liDays">Last</label>
-              <input id="liDays" type="number" min="1" max="3650" value="30" class="num">
-              <span class="muted small">days</span>
-              <button class="btn grow" type="submit">Fetch</button>
-            </div>
-          </form>
-          <div class="fetch-filters" data-src="li"></div>
-          <div class="muted small" id="liMsg"></div>
-        </details>
-
-        <div class="card">
-          <h3>Board &amp; files</h3>
-          <div class="stack">
-            <button class="btn" id="newBoard">Open empty analysis board</button>
-            <button class="btn" id="fromShot" title="Read a position from a screenshot of a board (chess.com, lichess, …). You can also paste (Ctrl/⌘+V) or drop an image anywhere.">From screenshot…</button>
-            <div class="row">
-              <button class="btn grow" id="exportLib" title="Games, analyses and settings in one JSON file">Export save file</button>
-              <button class="btn grow" id="importLib" title="A save file, or a zip of the old ~/.chess-analyzer folder">Import save file</button>
-            </div>
-            <div class="muted small backup-hint"></div>
-          </div>
-        </div>
-      </aside>
-
       <div class="lib-main">
-        <div class="filters">
-          <div class="seg" data-key="tc">
+        <div class="lib-bar">
+          <input id="searchBox" type="search" placeholder="Search players, openings…" class="grow">
+          <div class="pop-wrap">
+            <button class="btn" id="filterBtn" aria-expanded="false" aria-controls="filterPop"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filter</button>
+            <div class="filter-pop hidden" id="filterPop">
+            <div class="fp-row"><span class="fp-k">Time control</span><div class="seg" data-key="tc">
             <button data-v="all">All</button><button data-v="bullet">Bullet</button><button data-v="blitz">Blitz</button>
             <button data-v="rapid">Rapid</button><button data-v="classical">Classical</button><button data-v="daily">Daily</button>
-          </div>
-          <div class="seg" data-key="period" title="Period">
+          </div></div>
+            <div class="fp-row"><span class="fp-k">Period</span><div class="seg" data-key="period" title="Period">
             <button data-v="7">7d</button><button data-v="30">30d</button><button data-v="90">90d</button><button data-v="365">1y</button><button data-v="0">All time</button>
-          </div>
-          <div class="seg" data-key="result" title="Result">
+          </div></div>
+            <div class="fp-row"><span class="fp-k">Result</span><div class="seg" data-key="result" title="Result">
             <button data-v="all">Any result</button><button data-v="win">Won</button><button data-v="loss">Lost</button><button data-v="draw">Drawn</button>
-          </div>
-          <div class="seg" data-key="color" title="Colour of the main player (the account chosen at the top right)">
+          </div></div>
+            <div class="fp-row"><span class="fp-k">Color</span><div class="seg" data-key="color" title="Colour of the main player (the account chosen at the top right)">
             <button data-v="all">Both</button><button data-v="w">White</button><button data-v="b">Black</button>
-          </div>
-          <div class="seg" data-key="has" title="Only games where the main player played a move like this">
+          </div></div>
+            <div class="fp-row"><span class="fp-k">With a move</span><div class="seg" data-key="has" title="Only games where the main player played a move like this">
             <button data-v="any">Any moves</button><button data-v="brilliant" class="has-b">!! Brilliant</button><button data-v="great" class="has-g">! Great</button><button data-v="blunder" class="has-x">?? Blunder</button><button data-v="miss" class="has-m">✕ Miss</button>
+          </div></div>
+            </div>
           </div>
-          <input id="searchBox" type="search" placeholder="Search players, openings…" class="grow">
-          <span id="libHidden" class="lib-hidden muted small hidden"></span>
+          <button class="btn hidden" id="fetchNew"></button>
+          <button class="btn primary" id="addGames">+ Add games</button>
         </div>
+        <div class="chips hidden" id="libChips"></div>
 
         <div class="lib-stats" id="libStats"></div>
         <div class="lib-chart hidden" id="libChart"></div>
 
         <div class="lib-actions" id="libActions">
           <button class="btn primary" id="analyzeAll">Analyze unanalyzed</button>
-          <button class="btn hidden" id="humanAll" title="Older reviews judge moves like a pure engine. This adds the human-aware data (Maia + a few engine searches per mistake) without redoing the engine pass.">Update older reviews</button>
-          <button class="btn" id="reanalyzeBtn" title="Re-analyze games in bulk, with the judgement of your choice">Re-analyze…</button>
           <button class="btn" id="practiceBtn" title="Turn the mistakes in these games into puzzles (Practice tab)">Practice these games</button>
           <span class="spacer"></span>
-          <button class="btn" id="exportPgn" title="Annotated PGN of the games shown">Export shown as PGN</button>
+          <details class="more"><summary class="btn" title="Re-analyze, export" aria-label="More actions">⋯</summary><div class="menu">
+            <button class="hidden" id="humanAll" title="Older reviews judge moves like a pure engine. This adds the human-aware data (Maia + a few engine searches per mistake) without redoing the engine pass.">Update older reviews</button>
+            <button  id="reanalyzeBtn" title="Re-analyze games in bulk, with the judgement of your choice">Re-analyze…</button>
+            <button  id="exportPgn" title="Annotated PGN of the games shown">Export shown as PGN</button>
+          </div></details>
         </div>
         <div class="lib-actions sel-bar hidden" id="selBar">
           <b id="selCount"></b>
@@ -150,7 +100,8 @@
           <div id="emptyLib" class="empty hidden">
             <div class="empty-art">♞</div>
             <h2>No games yet</h2>
-            <p>Enter your chess.com username on the left to pull your recent games, or paste a PGN.</p>
+            <p>Pull your games from chess.com or lichess, or paste a PGN.</p>
+            <button class="btn primary big" id="emptyAdd">Add games</button>
           </div>
         </div>
       </div>
@@ -334,6 +285,67 @@
       <div class="insights" id="insights"></div>
     </section>
   </main>
+
+  <!-- add games: fetch, paste, files, board -->
+  <dialog id="addDlg">
+    <div class="add-head"><h2>Add games</h2><button type="button" class="icon-btn" id="addClose" aria-label="Close" title="Close (Esc)">✕</button></div>
+    <div class="add-cards">
+        <div class="card">
+          <h3><span class="src-dot cc"></span>chess.com</h3>
+          <form id="ccForm" class="stack">
+            <input id="ccUser" placeholder="chess.com username" autocomplete="off" spellcheck="false">
+            <button class="btn primary" type="button" id="ccRecent" title="Every game since the newest chess.com game already in your library">Fetch recent</button>
+            <div class="row">
+              <label class="muted small" for="ccDays">Last</label>
+              <input id="ccDays" type="number" min="1" max="3650" value="30" class="num">
+              <span class="muted small">days</span>
+              <button class="btn grow" type="submit">Fetch</button>
+            </div>
+          </form>
+          <div class="fetch-filters" data-src="cc"></div>
+          <div class="muted small" id="ccMsg"></div>
+        </div>
+
+        <div class="card">
+          <h3>Paste PGN or FEN</h3>
+          <textarea id="pasteBox" rows="5" spellcheck="false" placeholder="Paste one or many PGN games, a FEN, or a lichess game link…"></textarea>
+          <div class="row">
+            <button class="btn primary grow" id="pasteImport">Import</button>
+            <button class="btn" id="fileImport" title="Open .pgn / .json files">Open file…</button>
+          </div>
+          <div class="muted small">Tip: you can also drop .pgn or backup .json files anywhere on the page.</div>
+        </div>
+
+        <details class="card">
+          <summary><h3><span class="src-dot li"></span>lichess</h3></summary>
+          <form id="liForm" class="stack">
+            <input id="liUser" placeholder="lichess username" autocomplete="off" spellcheck="false">
+            <button class="btn primary" type="button" id="liRecent" title="Every game since the newest lichess game already in your library">Fetch recent</button>
+            <div class="row">
+              <label class="muted small" for="liDays">Last</label>
+              <input id="liDays" type="number" min="1" max="3650" value="30" class="num">
+              <span class="muted small">days</span>
+              <button class="btn grow" type="submit">Fetch</button>
+            </div>
+          </form>
+          <div class="fetch-filters" data-src="li"></div>
+          <div class="muted small" id="liMsg"></div>
+        </details>
+
+        <div class="card">
+          <h3>Board &amp; files</h3>
+          <div class="stack">
+            <button class="btn" id="newBoard">Open empty analysis board</button>
+            <button class="btn" id="fromShot" title="Read a position from a screenshot of a board (chess.com, lichess, …). You can also paste (Ctrl/⌘+V) or drop an image anywhere.">From screenshot…</button>
+            <div class="row">
+              <button class="btn grow" id="exportLib" title="Games, analyses and settings in one JSON file">Export save file</button>
+              <button class="btn grow" id="importLib" title="A save file, or a zip of the old ~/.chess-analyzer folder">Import save file</button>
+            </div>
+            <div class="muted small backup-hint"></div>
+          </div>
+        </div>
+    </div>
+  </dialog>
 
   <!-- bulk re-analysis -->
   <dialog id="reanalyzeDlg">

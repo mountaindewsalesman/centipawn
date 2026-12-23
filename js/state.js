@@ -209,7 +209,10 @@ export function toast(msg, kind = '') {
   const t = document.createElement('div');
   t.className = 'toast ' + kind;
   t.textContent = msg;
-  $('#toasts').appendChild(t);
+  // an open dialog covers the page, so messages have to live inside it to be seen
+  const box = $('#toasts'), host = [...document.querySelectorAll('dialog[open]')].pop() || document.body;
+  if (box.parentNode !== host) host.appendChild(box);
+  box.appendChild(t);
   setTimeout(() => t.remove(), kind === 'err' ? 6000 : 3200);
 }
 

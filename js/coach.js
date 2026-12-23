@@ -212,6 +212,34 @@ export function commentParts(s) {
   return out;
 }
 
+/** the sentences of a comment (a full stop inside a line reference doesn't end one) */
+export function sentences(s) {
+  const refs = [];
+  const text = String(s || '').replace(REF_RE, (m) => `\u0005${refs.push(m) - 1}\u0006`);
+  return text.split(/(?<=[.!?]\)?)\s+(?=[A-Z(\u0005])/).map((x) => x.replace(/\u0005(\d+)\u0006/g, (_, k) => refs[+k]));
+}
+
+/**
+ * The gist of a move's explanation: why it was good or bad in one sentence, plus the tricky-position sentence when
+ * there is one. The verdict ("Ke8 is a blunder.") and the better move are left out — the panel shows them anyway.
+ */
+export function briefComment(comment, bestSan = null) {
+  const all = sentences(comment);
+  const plain = all.map(plainComment);
+  // a brilliant or great move: what it offers / why it was the only one, then the first reason
+  const special = /^\S+ is a (?:brilliant sacrifice|great find) — /.exec(all[0]);
+  if (special) all[0] = plain[0] = cap(all[0].slice(special[0].length));
+  if (all.length < 2) return comment || '';
+  const isVerdict = (t) => /^\S+ is (a|an|the) (book|best|excellent|great|brilliant|decent|good|inaccuracy|mistake|blunder|miss)\b/.test(t);
+  const isBetter = (t) => (bestSan && t.startsWith(bestSan + ' ')) || /^\(|was (stronger|the way to meet it)|practically never play/.test(t);
+  const isTricky = (t) => /tricky position/.test(t);
+  const rest = all.filter((_, k) => !isVerdict(plain[k]) && !isTricky(plain[k]) && !/wasn't (it|one of them)\.$/.test(plain[k]));
+  const why = rest.find((x) => !isBetter(plainComment(x))) || (rest.length ? rest[0] : isTricky(plain[1]) ? '' : all[0]);
+  const tricky = all.filter((_, k) => isTricky(plain[k]));
+  // a line in brackets after the sentence is what the better-move row and "More" are for
+  return [special && why !== all[0] ? all[0] : '', why.replace(/\s*\(\u0001[^\u0004]*\u0004\)/g, ''), ...tricky].filter(Boolean).join(' ');
+}
+
 // ------------------------------------------------------------------ lines, threats, structure
 
 /** only real tactics (not "attacks the pawn" or "gives check") */

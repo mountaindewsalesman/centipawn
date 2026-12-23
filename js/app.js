@@ -75,9 +75,21 @@ function applyLook() {
 
 // ---------------------------------------------------------------- routing
 
+/** tabs with more than one page: [view, label, tooltip] */
+const GROUPS = {
+  train: [['practice', 'Your games', 'Practise positions from your own games'], ['puzzles', 'Puzzles', 'Tactics puzzles, Board Vision and drills'], ['play', 'Play', 'Play against Maia, a human-like bot']],
+  insights: [['insights', 'Your play', 'Your weaknesses, trends and openings'], ['scout', 'Scout', 'Prepare for an opponent']],
+};
+
 function show(view) {
   for (const v of ['library', 'analysis', 'play', 'practice', 'puzzles', 'scout', 'insights']) $('#view-' + v).classList.toggle('hidden', v !== view);
-  $$('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.view === view));
+  const group = Object.keys(GROUPS).find((g) => GROUPS[g].some(([v]) => v === view)) || view;
+  $$('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.group === group));
+  const sub = $('#subnav'), pages = GROUPS[group];
+  sub.classList.toggle('hidden', !pages);
+  if (!pages) return;
+  sub.innerHTML = pages.map(([v, label, tip]) => `<a href="#/${v}" class="${v === view ? 'on' : ''}" title="${tip}">${label}</a>`).join('');
+  $(`#nav a[data-group="${group}"]`).href = '#/' + view; // coming back opens the page you left
 }
 
 async function route() {

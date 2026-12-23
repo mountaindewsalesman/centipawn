@@ -9,10 +9,11 @@ import { winFor, formatEval } from './evals.js';
 import { NAME, VAL, parseFen, sqName, moveMotifs, opp, attackers, kingSq, positionOverlays, pieceMaterial } from './tactics.js';
 import {
   sanLine, numberedLine, lineRef, lineMaterial, materialWords, motifPhrases, cashIn, mateThreat, plainComment,
-  person, list, evalWords, cap, levelOf, pct,
+  person, list, evalWords, cap, levelOf, pct, briefComment,
 } from './coach.js';
 import { explorerMoves, scoreFor } from './explorer.js';
 import { REF_ELO } from './practical.js';
+import { turningPoints, decidedText, standing } from './story.js';
 
 const FILES = 'abcdefgh';
 const A = {
@@ -531,10 +532,8 @@ export function moveBreakdown(game, a, k, opts = {}) {
       if (biggest && biggest.i === k) items.push(`It is the biggest drop of the game for ${me.obj}.`);
     }
     const before = W(P.eval, color), after = W(Q.eval, color);
-    if (before >= 60 && after <= 40) {
-      const back = a.positions.slice(k + 2).some((p) => W(p.eval, color) >= 60);
-      items.push(`This is a turning point: ${me.subj} ${be(me)} better before it and worse after it${back ? ', though the advantage came back later' : ' — and the advantage never came back'}.`);
-    } else if (before <= 40 && after >= 60) items.push('This turned the game around: from worse to better.');
+    const turn = turningPoints(game, a).find((t) => t.i === k);
+    if (turn) items.push(`This is a turning point${turn.decisive ? ', and the one that decided the game' : ''}: ${turnText(game, turn)}.`);
     const ph = a.moves[k + 1] && a.moves[k + 1].phase !== r.phase ? `The game moves into ${{ middlegame: 'the middlegame', endgame: 'the endgame' }[a.moves[k + 1].phase] || a.moves[k + 1].phase} after this move.` : '';
     items.push(ph);
     sec('In the context of the game', items);
@@ -629,7 +628,11 @@ export function gameReport(game, a) {
   }
 
   // turning points
-  sec('Turning points', turningPoints(game, a).map(({ r, i, d, why }) => `${mv(i)} by ${who(game.moves[i].color).subj} (${CLASSES[r.cls] ? CLASSES[r.cls].label.toLowerCase() : r.cls}) swung the game by ${Math.round(d)} points of winning chances${why ? `: ${why}` : '.'}`));
+  {
+    const turns = turningPoints(game, a);
+    sec('Where it was decided', [decidedText(game, a, turns, (c) => person(game, c), (k) => mv(k).trim()),
+      ...turns.map((t) => `${mv(t.i)} — ${turnText(game, t)}${t.decisive ? ' (decisive)' : ''}. ${briefComment(a.moves[t.i].comment, a.moves[t.i].bestSan)}`)]);
+  }
 
   // errors by phase, per player
   {
@@ -709,11 +712,10 @@ export function gameReport(game, a) {
   return sections;
 }
 
-/** the biggest swings of the game (at most five, in game order): { i, r, d (points of winning chances), why } */
-export function turningPoints(game, a) {
-  return a.moves.map((r, i) => ({ r, i, d: Math.abs(winFor(a.positions[i + 1].eval, 'w') - winFor(a.positions[i].eval, 'w')) }))
-    .filter((z) => z.d >= 15).sort((x1, y1) => y1.d - x1.d).slice(0, 5).sort((x1, y1) => x1.i - y1.i)
-    .map((z) => ({ ...z, why: `${plainComment(z.r.comment).replace(/^.*?\.\s/, '').split('. ')[0].replace(/\.$/, '')}.`.replace(/^\.$/, '') }));
+/** "White went from level to losing", for a turning point (story.js), seen from the side it hurt */
+export function turnText(game, t) {
+  const c = t.toward === 'w' ? 'b' : 'w', v = (w) => standing(c === 'w' ? w : 100 - w);
+  return `${person(game, c).Subj} went from ${v(t.before)} to ${v(t.after)}`;
 }
 
 /** the parts of the game report that matter most, for the Summary tab */
@@ -721,7 +723,6 @@ export function gameHighlights(game, a) {
   const rep = Object.fromEntries(gameReport(game, a).map((x) => [x.title, x.items]));
   return {
     flow: rep['How the game went'] || [],
-    turning: turningPoints(game, a),
     work: rep['What the errors had in common'] || [],
     clock: rep['The clock'] || [],
     end: rep['How it ended'] || [],

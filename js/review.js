@@ -8,13 +8,14 @@ import { winW, winFor, formatEval } from './evals.js';
 import { positionOverlays, parseFen, sqName } from './tactics.js';
 import { buildReview, terminalEval, judgeMove } from './analyzer.js';
 import { fromEngine } from './evals.js';
-import { sanLine, numberedLine, plainComment, threatSummary } from './coach.js';
+import { sanLine, numberedLine, plainComment, briefComment, person, threatSummary } from './coach.js';
+import { turningPoints, decidedText } from './story.js';
 import { initViewer, openViewer, renderComment, bindLinks } from './lineviewer.js';
 import { identifyOpening } from './openings.js';
 import { enqueue, isQueued, jobState, jobKind } from './jobs.js';
 import { hasHuman } from './human.js';
 import { REF_ELO } from './practical.js';
-import { moveBreakdown, gameReport, keyFacts, gameHighlights, gameLessons } from './breakdown.js';
+import { moveBreakdown, gameReport, keyFacts, gameHighlights, gameLessons, turnText } from './breakdown.js';
 import { THEMES } from './themes.js';
 import { Store, saveFile, annotatedPgn, gameFileBase } from './storage.js';
 import { renderExplorerBox, loadExplorer, explorerMoves } from './explorer.js';
@@ -1032,10 +1033,7 @@ function renderCoach() {
 
   if (!c.move) {
     if (a) {
-      const s = a.summary;
-      box.innerHTML = `<div class="coach-top">${badgeSvg('best', 22)}<span class="label">Game review</span></div>
-        <div class="coach-text">${s.opening ? `${esc(s.opening.name)}. ` : ''}The summary of the game is below. Step through the moves with ← → (each move's explanation takes its place) or jump straight to the key moments.</div>
-        <div class="coach-actions"><button class="btn primary" data-c="nextkey">First key moment ▶</button></div>`;
+      box.innerHTML = '<div class="coach-top"><span class="label">Game review</span><button class="btn primary" data-c="nextkey">First key moment ▶</button></div>';
     } else if (!g.moves.length) {
       box.innerHTML = `<div class="coach-top"><span class="label">Analysis board</span></div>
         <div class="coach-text">Make moves on the board — each one gets evaluated and explained. Turn on <b>Engine</b> below the board for live lines.</div>`;
@@ -1052,23 +1050,28 @@ function renderCoach() {
     box.innerHTML = `<div class="coach-top"><span class="label">${num} ${esc(m.san)}</span></div><div class="coach-text muted">No analysis yet.</div>`;
     return;
   }
-  const label = clsPhrase(m.san, r.cls);
   const canRetry = BAD.has(r.cls) && r.bestUci;
-  box.innerHTML = `<div class="coach-top">${badgeSvg(r.cls, 24)}<span class="label" style="color:${CLASSES[r.cls].color}">${label}</span>${evChip(knownEval(c.fen) || (c.pos && c.pos.eval))}</div>
-    <div class="coach-text">${renderComment(r.comment, boldSan)}</div>
-    ${r.hard ? hardNote(r) : ''}
-    ${linesBlock(r)}
-    ${humanBox(R.ply - 1)}
-    ${r.timeSpent != null ? `<div class="muted small" style="margin-top:4px">Time spent: ${fmtSpent(r.timeSpent)}</div>` : ''}
-    ${(() => { const th = R.think.gameId === g.id ? R.think.answers.get(R.ply - 1) : null; return th ? `<div class="think-note">${badgeSvg(th.cls, 15)} Your think-first pick was <b>${esc(th.san)}</b> — ${CLASSES[th.cls].label.toLowerCase()}.</div>` : ''; })()}
+  const more = !!S.settings.coachMore;
+  const brief = briefComment(r.comment, r.bestSan);
+  const bare = /^\S+ (is (the|an?) (best|excellent|book) move|was the only legal move)/.test(plainComment(brief)); // says no more than the heading
+  const turn = gameTurns().find((t) => t.i === R.ply - 1);
+  const th = R.think.gameId === g.id ? R.think.answers.get(R.ply - 1) : null;
+  // the verdict, one reason and the better move; everything else is under "More"
+  box.innerHTML = `<div class="coach-top">${badgeSvg(r.cls, 24)}<span class="label" style="color:${CLASSES[r.cls].color}">${clsPhrase(m.san, r.cls)}</span>${turn ? `<span class="turn-tag" title="${esc(turnText(personGame(g), turn))}">${turn.decisive ? 'Decided the game' : 'Turning point'}</span>` : ''}${evChip(knownEval(c.fen) || (c.pos && c.pos.eval))}</div>
+    ${more || !bare ? `<div class="coach-text">${renderComment(more ? r.comment : brief, boldSan)}</div>` : ''}
+    ${more ? linesBlock(r) : BAD.has(r.cls) ? betterRow(r, m) : ''}
+    ${th ? `<div class="think-note">${badgeSvg(th.cls, 15)} Your think-first pick was <b>${esc(th.san)}</b> — ${CLASSES[th.cls].label.toLowerCase()}.</div>` : ''}
     <div class="coach-actions">
-      ${r.bestLine && r.bestLine.length && r.bestUci !== m.uci ? `<button class="btn" data-c="best" title="Open the engine's better move and its follow-up on a mini board">${BAD.has(r.cls) ? 'See the better move' : 'See the best move'}</button>` : ''}
-      ${BAD.has(r.cls) && c.pos && c.pos.lines[0] ? `<button class="btn" data-c="refute" title="How the opponent can punish ${esc(m.san)}">Why it's bad</button>` : ''}
-      ${canRetry ? '<button class="btn" data-c="retry" title="Go back and try to find the better move yourself">Find it yourself</button>' : ''}
       <button class="btn" data-c="nextkey">Next key moment ▶</button>
-    </div>`;
+      ${canRetry ? '<button class="btn" data-c="retry" title="Go back and try to find the better move yourself">Find it yourself</button>' : ''}
+      <button class="btn ghost more-btn" data-c="more" aria-expanded="${more}">${more ? 'Less ▴' : 'More ▾'}</button>
+    </div>
+    ${more ? `<div class="coach-more">${r.hard ? hardNote(r) : ''}${humanBox(R.ply - 1)}</div>` : ''}`;
   bindCoach(box);
 }
+
+/** the game with "you" set the way reviews word it */
+const personGame = (g) => ({ ...g, youColor: youColorOf(g) });
 
 const ENGINE_ICON = '<svg class="eng-ico" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="6.3" y="6.3" width="3.4" height="3.4" rx=".6" fill="currentColor"/><path d="M6 1.5v2M10 1.5v2M6 12.5v2M10 12.5v2M1.5 6h2M1.5 10h2M12.5 6h2M12.5 10h2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
 
@@ -1080,6 +1083,24 @@ function hardNote(r) {
     ? `${why} is something players at this level rarely find (Maia at the players' ratings), so it counts for less`
     : `${why} needs a move even ${REF_ELO}-rated players play less than 1 time in 100 (Maia), so that part doesn't count`;
   return `<div class="hard-note">${ENGINE_ICON}<span>A pure engine review calls this <b style="color:${e.color}">${e.label.toLowerCase() === 'miss' ? 'a miss' : `a${/^[aeiou]/i.test(e.label) ? 'n' : ''} ${e.label.toLowerCase()}`}</b>, but ${std}.</span></div>`;
+}
+
+/** the better move and its line, as one row that opens on the mini board */
+function betterRow(r, m) {
+  const l = (r.lines || []).find((x) => x.kind === 'best' || x.kind === 'alt');
+  const p = R.game.analysis.positions[R.ply - 1];
+  const ucis = l ? l.ucis : p && p.lines[0] && p.lines[0].pv[0] !== m.uci ? p.lines[0].pv : null;
+  if (!ucis) return '';
+  return linesBlock({ lines: [{ kind: 'best', label: 'Better', fen: l ? l.fen : m.before, ucis, show: l ? l.show : Math.min(4, ucis.length) }] });
+}
+
+/** where the game turned (story.js), worked out once per review */
+let turnsFor = null, turns = [];
+function gameTurns() {
+  const a = R.game && R.game.analysis;
+  if (!a) return [];
+  if (turnsFor !== a) { turnsFor = a; turns = turningPoints(R.game, a); }
+  return turns;
 }
 
 const LINE_KIND = { best: 'k-best', reply: 'k-reply', threat: 'k-threat', likely: 'k-likely', alt: 'k-likely', engine: 'k-engine' };
@@ -1121,8 +1142,7 @@ function humanBox(k) {
   const rp = (u) => (ref && ref[u] != null ? ref[u] : null);
   const fmt = (p) => (p < 0.01 ? '<1%' : `${Math.round(p * 100)}%`);
   const strong = ref ? `<div class="hm-ref muted small">${REF_ELO}-rated players: ${r.bestUci && r.bestUci !== m.uci && rp(r.bestUci) != null ? `<b>${esc(sanLine(m.before, [r.bestUci], 1)[0] || '')}</b> ${fmt(rp(r.bestUci))} · ` : ''}<b>${esc(m.san)}</b> ${rp(m.uci) != null ? fmt(rp(m.uci)) : '<1%'}</div>` : '';
-  const open = S.settings.humanBoxOpen !== false;
-  return `<details class="hm-box" ${open ? 'open' : ''}><summary>${esc(who)} would play… <span class="muted">(Maia)</span></summary><div class="hm-grid">${rows}</div>${strong}</details>`;
+  return `<div class="hm-box"><div class="hm-title">${esc(who)} would play…</div><div class="hm-grid">${rows}</div>${strong}</div>`;
 }
 
 function clsPhrase(san, cls) {
@@ -1271,8 +1291,6 @@ function moveNumberLabel(i) {
 function bindCoach(box) {
   $$('[data-c]', box).forEach((b) => b.addEventListener('click', () => coachAction(b.dataset.c)));
   bindLinks(box);
-  const hb = $('.hm-box', box);
-  if (hb) hb.addEventListener('toggle', () => { S.settings.humanBoxOpen = hb.open; saveSettings(); });
 }
 
 /** "Open on main board" from the line viewer: continue the line as a variation if it starts on the game's main line */
@@ -1308,6 +1326,9 @@ async function coachAction(a) {
     if (idx < 0) idx = an.moves.findIndex((r, i) => i >= from && KEY.has(r.cls));
     if (idx < 0) { toast('No more key moments'); return; }
     goto(idx + 1);
+  } else if (a === 'more') {
+    S.settings.coachMore = !S.settings.coachMore; saveSettings();
+    renderCoach(); renderSummary(); updateFades();
   } else if (a === 'summary') {
     showTab('review');
   } else if (a === 'depth') {
@@ -1477,14 +1498,14 @@ function renderDepth() {
   bindLinks(box);
 }
 
-/** under a move's explanation: what the explanation doesn't already say, and the way to the full breakdown */
+/** the rest of "More" under a move's explanation: facts it doesn't already say, and the way to the full breakdown */
 function renderMoreAboutMove(box, k) {
+  if (!S.settings.coachMore) { box.innerHTML = ''; return; }
   const g = R.game, a = g.analysis;
   const facts = keyFacts(g, a, k, { besideCoach: true });
   box.innerHTML = `<div class="more-move">
-    <div class="more-move-head"><span>More about ${moveNumberLabel(k)}${esc(g.moves[k].san)}</span><button class="link-btn" data-sum="move">Full breakdown ▸</button></div>
     ${facts.length ? `<ul class="sum-list">${facts.map((it) => `<li>${renderComment(it, boldSan)}</li>`).join('')}</ul>` : ''}
-    <div class="muted small">The game summary is at the start position (⏮ or ↑).</div>
+    <button class="link-btn" data-sum="move">Full breakdown ▸</button>
   </div>`;
   $$('[data-sum]', box).forEach((el) => el.addEventListener('click', () => openDepth(el.dataset.sum)));
   bindLinks(box);
@@ -1533,22 +1554,31 @@ function renderSummary() {
       </div>`).join('')}
       <button class="btn primary" data-drill="1" title="Practise exactly these positions now, in the Practice tab">Drill these ${drill.length} position${drill.length === 1 ? '' : 's'} ▶</button>
     </div>` : '';
+  const T = gameTurns(), pg = personGame(g);
+  const label = (k) => `${moveNumberLabel(k)}${g.moves[k].san}`;
+  const story = `<div class="story"><div class="section-title">Where it was decided</div>
+      <div class="story-text">${boldSan(decidedText(g, a, T, (c) => person(pg, c), label))}</div>
+      ${T.map((t) => `<button class="turn${t.decisive ? ' decisive' : ''}" data-ply="${t.i + 1}" title="Go to this move">${badgeSvg(a.moves[t.i].cls, 18)}<b>${esc(label(t.i))}</b><span class="turn-to">${esc(turnText(pg, t))}</span>${t.decisive ? '<span class="turn-tag">Decisive</span>' : ''}</button>`).join('')}</div>`;
+  const more = !!S.settings.summaryMore;
   box.innerHTML = `<div class="summary">
     <div class="acc-cards">${card('w')}${card('b')}</div>
+    ${story}
     ${lessonsHtml}
     <table class="cls-table">${rows}</table>
+    <div class="sum-foot"><button class="btn ghost more-btn" data-summore aria-expanded="${more}">${more ? 'Less ▴' : 'More about this game ▾'}</button><button class="link-btn" data-sum="game">Full game report ▸</button></div>
+    ${more ? `
     ${hl.flow.length ? `<div><div class="section-title">How the game went</div>${ul([...hl.flow, ...hl.end])}</div>` : ''}
-    ${hl.turning.length ? `<div><div class="section-title">Turning points</div><div class="key-moments">${hl.turning.map(({ r, i, d, why }) => `<div class="km" data-ply="${i + 1}">${badgeSvg(r.cls, 18)}<b>${moveNumberLabel(i)}${esc(g.moves[i].san)}</b><span class="km-t"><span class="swing" title="Points of winning chances this move swung">±${Math.round(d)}</span> ${esc(why)}</span></div>`).join('')}</div></div>` : ''}
     ${hl.work.length ? `<div><div class="section-title">What to work on</div>${ul(hl.work)}</div>` : ''}
     <div><div class="section-title">Accuracy by phase</div>${phase('opening', 'Opening')}${phase('middlegame', 'Middlegame')}${phase('endgame', 'Endgame')}</div>
     ${hl.clock.length ? `<div><div class="section-title">The clock</div>${ul(hl.clock)}</div>` : ''}
     <div><div class="section-title">All key moments</div><div class="key-moments">${km.length ? km.map(({ r, i }) => `<div class="km" data-ply="${i + 1}">${badgeSvg(r.cls, 18)}<b>${moveNumberLabel(i)}${esc(g.moves[i].san)}</b><span class="km-t">${esc(plainComment(r.comment).replace(/^.*?\.\s/, ''))}</span></div>`).join('') : '<div class="muted small">A clean game — no big swings.</div>'}</div></div>
     ${hidden.length ? `<div><div class="section-title">${rel ? 'Hard-to-see moments' : 'Engine-only moments'}</div><div class="muted small" style="margin-bottom:6px">${rel ? 'A pure engine review would call these errors, but the better move or the refutation is something players at this level rarely find, so they count for less.' : `A pure engine review would call these errors, but the better move or the refutation needs a move even ${REF_ELO}-rated players play less than 1 time in 100, so they don't count.`} Worth a look, not worth worrying about.</div><div class="key-moments">${hidden.map(({ r, i }) => `<div class="km hidden-km" data-ply="${i + 1}">${badgeSvg(r.cls, 18)}<b>${moveNumberLabel(i)}${esc(g.moves[i].san)}</b><span class="km-t"><span class="eng-tag">${ENGINE_ICON}${esc(CLASSES[r.hard.ecls].label)}</span> ${r.hard.why === 'refutation' ? `${rel ? 'hard-to-find' : 'engine-only'} refutation` : `${rel ? 'hard-to-find' : 'engine-only'} better move${r.bestSan ? `: ${esc(r.bestSan)}` : ''}`}</span></div>`).join('')}</div></div>` : ''}
-    <button class="btn" data-sum="game">Full game report ▸</button>
     <div class="muted small">${esc(a.engine)} · depth ${a.depth} · analyzed ${fmtDate(a.analyzedAt, true)}. ${!human || S.settings.reviewStyle === 'engine' ? '' : rel ? 'Moves are judged <b>relative to the players\' ratings</b>: an error counts less when the better move or the punishment is something players at that rating rarely find (Maia, a network trained on human games). ' : `Moves are judged <b>objectively</b>: the engine's verdict, except for lines that need a move even ${REF_ELO}-rated players play less than 1 time in 100 (Maia, a network trained on human games). `}Accuracy uses the lichess formula; estimated Elo uses Chesskit's open-source formula (ACPL relative to the player's rating).</div>
+    ` : ''}
   </div>`;
+  $('[data-summore]', box).addEventListener('click', () => { S.settings.summaryMore = !more; saveSettings(); renderSummary(); updateFades(); });
   $$('[data-sum]', box).forEach((el) => el.addEventListener('click', () => openDepth(el.dataset.sum)));
-  $$('.km, .lesson-move', box).forEach((el) => el.addEventListener('click', () => goto(+el.dataset.ply)));
+  $$('.km, .lesson-move, .turn', box).forEach((el) => el.addEventListener('click', () => goto(+el.dataset.ply)));
   const db = $('[data-drill]', box);
   if (db) db.addEventListener('click', () => import('./practice.js').then((m) => m.jumpTo({ mode: 'lesson', lesson: { id: g.id, plies: drill } })));
   bindLinks(box);

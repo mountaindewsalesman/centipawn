@@ -52,7 +52,13 @@ back them up.
 
 ## What it does
 
-**Import**
+The app has four tabs: **Games**, **Analysis**, **Train** (*Your games*, *Puzzles*, *Play*) and **Insights**
+(*Your play*, *Scout*).
+
+**Games** — search, a *Filter* button (time control, period, result, color, games with a brilliancy, blunder…) and the
+table. Filters in use show as chips; click one to remove it. *Fetch new* gets everything since your last fetch.
+
+**Import** (the *+ Add games* button)
 - **chess.com**: type a username and the number of days → pulls those games from the public API.
 - **lichess**: username + days, or paste a single lichess game link.
 - **PGN** (one or many games), **FEN** positions, or **files** — paste, use *Open file…*, or drag & drop anywhere.
@@ -106,18 +112,19 @@ back them up.
   in development…), and what the better move was. Lines are only shown as far as they matter — to where they win
   their material or mate — and when the engine's own line is engine-only, the explanation uses the line a strong
   human would actually play (and says so).
-- Under the explanation: up to three **lines** (Punishment / Better / Threat / Engine-only…) — click one to play it
-  through on the mini board, which stops at the point where it pays off — and **what players around your rating play
-  here**, with your move and the engine's marked and how often 2700-rated players play them.
+- By default a move shows only its verdict, a short reason and the better line. **More** opens the rest and stays open
+  until you press *Less*: the full explanation, up to three **lines** (Punishment / Better / Threat / Engine-only…) —
+  click one to play it through on the mini board, which stops at the point where it pays off — **what players around
+  your rating play here**, with your move and the engine's marked, and the numbers behind the label.
 - **The review column**: game info at the top, then the evaluation graph, then three tabs — **Review**, **In depth**,
   **Explorer** — whose content scrolls in the space below (the tab bar never moves).
 - **Review** is the main tab. At the start position it is the **summary of the game**: accuracy, estimated Elo and
-  ACPL, the **lessons from this game** (your two or three costliest kinds of error — e.g. "Ignored a threat: 9.f3,
-  39.a4" — with what they cost and a tip, and a *Drill these positions* button that opens them in Practice), how many
-  moves of each kind, how the game went, the turning points (click to jump), what to work on, accuracy
-  by phase, the clock, all key moments and any engine-only moments. On a move it is that move's **explanation**, then
-  a short *More about this move* list with what the explanation doesn't already say — the numbers behind its label,
-  whether only one move worked, what happened next, the clock if it mattered, and the lesson.
+  ACPL, **where it was decided**, the **lessons from this game** (your two or three costliest kinds of error with what
+  they cost, a tip and a *Drill these positions* button) and how many moves of each kind. *More about this game* adds how
+  it went, what to work on, accuracy by phase, the clock and all key moments.
+- **Where it was decided**: every **turning point** — a move after which the winning chances *at the players' ratings*
+  settled at a different level, not just a spike the next move undid — and which one, if any, decided the game. A game
+  can have none or several. They are also vertical lines on the graph.
 - **In depth** (the second tab, or *Full breakdown ▸* under a move's explanation), with a
   *This move / Whole game* switch: everything about the move on the board —
   why it got its label (winning chances, expected points, centipawns, the thresholds and which special rule applied,
@@ -131,8 +138,8 @@ back them up.
   what it shows at the start position) is the **game report**: overview, opening, who was better when, turning points, errors by phase, errors
   that went unpunished, what the errors had in common (with tips), the clock, and how it ended.
 - Older reviews are updated automatically when you open them (Maia plus a few engine searches per mistake; the engine
-  pass is kept), or all at once with *Update older reviews* on the Games tab. Until then they keep their old verdicts.
-- **Re-analyze…** (Games tab, also for selected games): pick the games (selected / shown / all), the judgement style,
+  pass is kept), or all at once with *Update older reviews* in the Games tab's ⋯ menu. Until then they keep their old verdicts.
+- **Re-analyze…** (the Games tab's ⋯ menu, also for selected games): pick the games (selected / shown / all), the judgement style,
   and either *refresh the human data and explanations* (keeps the engine analysis, ~5 s a game) or a *full
   re-analysis* at a depth of your choice. It runs in the background; *Stop* in the top bar cancels.
 - Board overlays you can toggle: best-move arrow, threat/refutation arrows, hanging pieces, pins, undefended
@@ -166,7 +173,7 @@ back them up.
 - Click any column header to sort (click again to reverse): date, opponent rating, result, type, opening, moves,
   accuracy, opponent accuracy, estimated Elo, blunders. Tick games (Shift-click for a range) to analyze, export or delete just those.
 - *Analyze unanalyzed* runs the whole list in the background, using all CPU cores.
-- *Practice these games*: opens the Practice tab for the games shown.
+- *Practice these games*: opens Practice for the games shown.
 - chess.com's own accuracy (when the game was reviewed there) is shown next to ours for comparison.
 
 **Play** — play against **Maia**, a neural network trained on millions of human games that plays like a person at
@@ -315,7 +322,8 @@ The app asks the browser to keep it persistent, but clearing site data, a differ
 ```
 index.html, css/, js/       the app (plain HTML/JS modules, no build step)
 vendor/stockfish/           Stockfish 19 lite (WebAssembly)
-vendor/maia3/               Maia-3 5M (human-like play and the human-aware review): model weights + plain-JS inference
+vendor/maia3/               Maia-3 5M (human-like play and the human-aware review): model weights + inference (WebAssembly SIMD kernel, plain-JS fallback;
+                            the kernel's source is tools/maia-kernel/)
 vendor/chess.js             move generation / PGN parsing
 data/openings.json          opening names + book positions (built by tools/build-openings.mjs)
 data/explorer.json          opening tree: move popularity + results (built by tools/build-explorer.mjs)

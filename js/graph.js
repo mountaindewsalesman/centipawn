@@ -1,6 +1,7 @@
 // Evaluation graph (chess.com style: white area = White's winning chances) + a small trend chart.
 import { CLASSES } from './classes.js';
 import { winW, formatEval } from './evals.js';
+import { turningPoints } from './story.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const mk = (tag, attrs, parent) => {
@@ -37,6 +38,7 @@ export class EvalGraph {
     this.game = game;
     this.review = review;
     this.points = review ? review.positions.map((p) => winW(p.eval)) : null;
+    this.turns = review && game ? turningPoints(game, review) : [];
     this.render();
   }
 
@@ -56,6 +58,8 @@ export class EvalGraph {
     const d = `M0 ${H} ` + this.points.map((w, i) => `L${x(i).toFixed(1)} ${y(w).toFixed(1)}`).join(' ') + ` L${W} ${H} Z`;
     mk('path', { d, class: 'g-white' }, svg);
     mk('line', { x1: 0, x2: W, y1: H / 2, y2: H / 2, class: 'g-mid' }, svg);
+    // where the game turned
+    for (const t of this.turns) mk('line', { x1: x(t.i + 1), x2: x(t.i + 1), y1: 0, y2: H, class: `g-turn${t.decisive ? ' decisive' : ''}` }, svg);
     // key moments
     const r = this.review;
     r.moves.forEach((m, i) => {

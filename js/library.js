@@ -118,7 +118,7 @@ const COLUMNS = [
   { key: 'opening', label: 'Opening', value: (g) => openingName(g) || null, dir: 'asc', cls: 'hide-sm c-p2' },
   { key: 'moves', label: 'Moves', value: (g) => g.moves.length, dir: 'desc', cls: 'num c-p4' },
   { key: 'acc', label: 'Accuracy', value: myAcc, dir: 'desc', title: 'Accuracy of the main player (click again for worst first)' },
-  { key: 'acpl', label: 'ACPL', value: myAcpl, dir: 'asc', cls: 'num', title: 'Average centipawn loss of the main player — lower is better' },
+  { key: 'acpl', label: 'ACPL', value: myAcpl, dir: 'asc', cls: 'num c-acpl', title: 'Average centipawn loss of the main player — lower is better' },
   { key: 'oacc', label: 'Opp. acc.', value: oppAcc, dir: 'desc', cls: 'num hide-sm c-p3' },
   { key: 'elo', label: 'Est. Elo', value: myElo, dir: 'desc', cls: 'num c-p7', title: 'Estimated Elo of the main player for this game (Chesskit formula: ACPL compared with what is typical at their rating)' },
   { key: 'highlights', label: 'Highlights', value: (g) => (g.analysis ? myMovesOf(g, 'brilliant').length * 100 + myMovesOf(g, 'great').length : null), dir: 'desc', cls: 'c-p5', title: 'The main player\'s brilliant (!!) and great (!) moves — click one to jump to it' },
@@ -154,21 +154,50 @@ function renderSelection() {
   }
 }
 
+// ---------------------------------------------------------------- filters shown as chips
+
+const NO_FILTER = { tc: 'all', period: '0', result: 'all', color: 'all', has: 'any' };
+
+/** the filters in use, each with a ✕, and how many of the account's games they leave */
+function renderChips(shown) {
+  const lib = S.settings.lib, box = $('#libChips');
+  const on = Object.keys(NO_FILTER).filter((k) => String(lib[k] ?? NO_FILTER[k]) !== NO_FILTER[k]);
+  $('#filterBtn').classList.toggle('on', on.length > 0);
+  box.classList.toggle('hidden', !on.length && !lib.q);
+  if (!on.length && !lib.q) { box.innerHTML = ''; return; }
+  const all = filterGames({ ...NO_FILTER, q: '' }, { sort: false, account: currentAccount() }).length;
+  const name = (k) => $(`#filterPop .seg[data-key="${k}"] button[data-v="${CSS.escape(String(lib[k]))}"]`)?.textContent || lib[k];
+  box.innerHTML = on.map((k) => `<button class="chip" data-chip="${k}" title="Remove this filter">${esc(name(k))}<span aria-hidden="true">✕</span></button>`).join('')
+    + (lib.q ? `<button class="chip" data-chip="q" title="Clear the search">“${esc(lib.q)}”<span aria-hidden="true">✕</span></button>` : '')
+    + `<span class="muted small">${shown} of ${all} games</span>${on.length + !!lib.q > 1 ? '<button class="link-btn" data-chip="*">Clear all</button>' : ''}`;
+}
+
+function clearFilter(k) {
+  const lib = S.settings.lib;
+  if (k === '*' || k === 'q') { lib.q = ''; $('#searchBox').value = ''; }
+  if (k === '*') Object.assign(lib, NO_FILTER); else if (k !== 'q') lib[k] = NO_FILTER[k];
+  saveSettings(); libSyncSegs(); renderLibrary();
+}
+
+/** the one-click fetch beside "Add games": everything new since the last fetch, once a username is known */
+const fetchSites = () => ['cc', 'li'].filter((k) => S.settings[k + 'User'] && newestFrom(k === 'cc', S.settings[k + 'User']));
+function renderFetchNew() {
+  const b = $('#fetchNew');
+  if (b.disabled) return;
+  const sites = fetchSites();
+  b.classList.toggle('hidden', !sites.length);
+  b.textContent = 'Fetch new';
+  b.title = `New games of ${sites.map((k) => `${S.settings[k + 'User']} on ${k === 'cc' ? 'chess.com' : 'lichess'}`).join(' and ')}`;
+}
+
+export function openAddGames() { if (!$('#addDlg').open) $('#addDlg').showModal(); }
+
 // ---------------------------------------------------------------- render
 
 export function renderLibrary() {
+  renderFetchNew();
   const gs = filterGames();
-  // say when the filters hide some of this account's games (easy to miss after switching accounts)
-  const all = filterGames({ tc: 'all', period: '0', result: 'all', color: 'all', has: 'any', q: '' }, { sort: false, account: currentAccount() }).length;
-  const hid = $('#libHidden');
-  hid.classList.toggle('hidden', gs.length >= all);
-  hid.innerHTML = gs.length < all ? `${gs.length} of ${all} shown · <button type="button" class="linklike" id="libShowAll">Show all</button>` : '';
-  const sa = $('#libShowAll');
-  if (sa) sa.onclick = () => {
-    Object.assign(S.settings.lib, { tc: 'all', period: '0', result: 'all', color: 'all', has: 'any', q: '' });
-    $('#searchBox').value = '';
-    saveSettings(); libSyncSegs(); renderLibrary();
-  };
+  renderChips(gs.length);
   shownIds = gs.slice(0, 1000).map((g) => g.id);
   // the stats describe the selected games when any are ticked, otherwise everything shown
   const picked = sel.size ? gs.filter((g) => sel.has(g.id)) : null;
@@ -218,7 +247,7 @@ export function renderLibrary() {
       <td class="hide-sm c-p2"><div class="opening-cell" title="${esc(openingName(g))}">${esc(openingName(g))}</div></td>
       <td class="num c-p4">${Math.ceil(g.moves.length / 2)}</td>
       <td class="acc-cell">${accCell}</td>
-      <td class="num">${myAcpl(g) ?? ''}</td>
+      <td class="num c-acpl">${myAcpl(g) ?? ''}</td>
       <td class="num hide-sm c-p3" style="color:${accColor(oacc)}">${oacc != null ? oacc.toFixed(1) : ''}</td>
       <td class="num c-p7">${myElo(g) ? myElo(g) : ''}</td>
       <td class="hl-cell c-p5">${highlights(g)}</td>
@@ -230,6 +259,9 @@ export function renderLibrary() {
   const inQueue = gs.filter((g) => !g.analysis && isQueued(g.id)).length;
   $('#analyzeAll').textContent = unanalyzed ? `Analyze ${unanalyzed} unanalyzed` : inQueue ? `${inQueue} in queue…` : 'All analyzed ✓';
   $('#analyzeAll').disabled = !unanalyzed;
+  $('#analyzeAll').classList.toggle('hidden', !unanalyzed && !inQueue);
+  $('#practiceBtn').classList.toggle('hidden', !gs.length);
+  $('#libActions .more').classList.toggle('hidden', !gs.length);
   const old = gs.filter((g) => g.analysis && g.analysis.positions && !hasHuman(g.analysis) && !isQueued(g.id)).length;
   $('#humanAll').classList.toggle('hidden', !old);
   $('#humanAll').textContent = `Update ${old} older review${old === 1 ? '' : 's'}`;
@@ -241,7 +273,7 @@ export function renderLibrary() {
  * pending rows are accounted for: shorten long openings, hide blunders, shorten openings and names further, then
  * hide the opening, the opponent's accuracy, moves, highlights — and on narrow screens the time control and Est. Elo.
  */
-const FIT_STEPS = ['o1', 'h1', 'oc', 'pc', 'h2', 'h3', 'h4', 'h5', 'h6', 'h7'];
+const FIT_STEPS = ['o1', 'h1', 'oc', 'pn', 'h2', 'h3', 'h4', 'h5', 'h6', 'h7'];
 function fitColumns() {
   const wrap = $('#view-library .table-wrap'), t = $('table.games');
   if (!wrap || !t || !wrap.clientWidth) return; // not on screen
@@ -474,7 +506,7 @@ async function runFetch(kind, { recent = false } = {}) {
   const days = Math.max(1, +$(isCC ? '#ccDays' : '#liDays').value || 30);
   S.settings[isCC ? 'ccDays' : 'liDays'] = days; // remembered for next time
   const msg = $(isCC ? '#ccMsg' : '#liMsg');
-  const btns = [$(`#${kind}Form button[type=submit]`), $(`#${kind}Recent`)];
+  const btns = [$(`#${kind}Form button[type=submit]`), $(`#${kind}Recent`), $('#fetchNew')];
   const since = recent && user ? newestFrom(isCC, user) : 0;
   if (recent && !since) toast(`No ${isCC ? 'chess.com' : 'lichess'} games for ${user || 'that user'} here yet, so fetching the last ${days} days.`);
   btns.forEach((b) => { b.disabled = true; });
@@ -485,6 +517,7 @@ async function runFetch(kind, { recent = false } = {}) {
     const games = fetched.filter(keepGame);
     const skipped = fetched.length - games.length;
     const { added } = await addGames(games);
+    if (games.length) $('#addDlg').close();
     const span = since ? `since ${fmtDate(since)}` : `in the last ${days} days`;
     msg.textContent = `${fetched.length} game${fetched.length === 1 ? '' : 's'} ${span} · ${added.length} new${skipped ? ` · ${skipped} skipped by the filters` : ''}.`;
     if (!fetched.length) toast(since ? 'No new games since the last fetch.' : 'No standard games found in that period.');
@@ -506,9 +539,10 @@ async function runFetch(kind, { recent = false } = {}) {
   } catch (e) {
     msg.textContent = '';
     toast(e.message || String(e), 'err');
-    if (isCC && e.network) showCcFallback(msg, user);
+    if (isCC && e.network) { openAddGames(); showCcFallback(msg, user); }
   } finally {
     btns.forEach((b) => { b.disabled = false; });
+    renderFetchNew();
   }
 }
 
@@ -560,12 +594,13 @@ export function initLibrary() {
     renderFetchFilters(); // keep both cards in sync
   }));
   $('#pasteImport').addEventListener('click', async () => {
-    try { await importText($('#pasteBox').value); $('#pasteBox').value = ''; } catch (e) { toast(e.message, 'err'); }
+    if (!$('#pasteBox').value.trim()) { toast('Paste a PGN, a FEN or a lichess link first.'); $('#pasteBox').focus(); return; }
+    try { await importText($('#pasteBox').value); $('#pasteBox').value = ''; $('#addDlg').close(); } catch (e) { toast(e.message, 'err'); }
   });
-  $('#fileImport').addEventListener('click', async () => importFiles(await pickFiles()));
-  $('#importLib').addEventListener('click', pickSaveFile);
-  $('#newBoard').addEventListener('click', () => { openBoard(); location.hash = '#/analysis'; });
-  $('#fromShot').addEventListener('click', pickScreenshot);
+  $('#fileImport').addEventListener('click', async () => { const fs = await pickFiles(); if (fs.length) { $('#addDlg').close(); await importFiles(fs); } });
+  $('#importLib').addEventListener('click', () => { $('#addDlg').close(); pickSaveFile(); });
+  $('#newBoard').addEventListener('click', () => { $('#addDlg').close(); openBoard(); location.hash = '#/analysis'; });
+  $('#fromShot').addEventListener('click', () => { $('#addDlg').close(); pickScreenshot(); });
   $('#exportLib').addEventListener('click', exportSave);
 
   const setF = (k, v) => { S.settings.lib[k] = v; saveSettings(); renderLibrary(); };
@@ -581,6 +616,25 @@ export function initLibrary() {
     setF(seg.dataset.key, b.dataset.v);
   }));
   libSyncSegs = syncSegs;
+  // add games
+  $('#addGames').addEventListener('click', openAddGames);
+  $('#emptyAdd').addEventListener('click', openAddGames);
+  $('#addClose').addEventListener('click', () => $('#addDlg').close());
+  $('#addDlg').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }); // the backdrop
+  $('#fetchNew').addEventListener('click', async () => {
+    $('#fetchNew').textContent = 'Fetching…';
+    for (const k of fetchSites()) { $(`#${k}User`).value = S.settings[k + 'User']; await runFetch(k, { recent: true }); }
+  });
+  // the filter popover and the ⋯ menu close on Esc or a click elsewhere
+  const pop = $('#filterPop'), more = $('#libActions .more');
+  const showPop = (on) => { pop.classList.toggle('hidden', !on); $('#filterBtn').setAttribute('aria-expanded', on); };
+  $('#filterBtn').addEventListener('click', () => showPop(pop.classList.contains('hidden')));
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.pop-wrap')) showPop(false);
+    if (more.open && (!more.contains(e.target) || e.target.closest('.menu button'))) more.open = false;
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { showPop(false); more.open = false; } });
+  $('#libChips').addEventListener('click', (e) => { const b = e.target.closest('[data-chip]'); if (b) clearFilter(b.dataset.chip); });
   $('#libStats').addEventListener('click', (e) => {
     const t = e.target.closest('[data-metric]');
     if (!t) return;
@@ -625,9 +679,9 @@ export function initLibrary() {
     const scope = $('input[name="raScope"]:checked', dlg).value, kind = $('input[name="raKind"]:checked', dlg).value;
     const gs = raGames(scope);
     // rough: per game of ~40 moves on this machine's engine threads
-    const per = kind === 'human' ? 5 : { 12: 8, 14: 12, 16: 20, 18: 35, 20: 60 }[$('#raDepth').value] * Math.max(1, 8 / S.pool.size);
+    const per = kind === 'human' ? 5 : { 12: 2.5, 14: 4, 16: 7, 18: 12, 20: 20 }[$('#raDepth').value] * Math.max(1, 8 / S.pool.size);
     const fresh = kind === 'human' ? gs.filter((g) => !g.analysis).length : 0;
-    const mins = Math.max(1, Math.round((gs.length * per + fresh * 12) / 60));
+    const mins = Math.max(1, Math.round((gs.length * per + fresh * 10) / 60));
     $('#raEstimate').textContent = gs.length ? `${gs.length} game${gs.length === 1 ? '' : 's'} · roughly ${mins} minute${mins === 1 ? '' : 's'} in the background${fresh ? ` (${fresh} not analyzed yet get a full analysis)` : ''}. You can keep using the app; Stop in the top bar cancels.` : 'No games to analyze.';
     $('#raStart').disabled = !gs.length;
   };

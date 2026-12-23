@@ -82,3 +82,12 @@ Legend: ☐ not started · ◐ in progress · ☑ done (merged into `claude/gift
 | 25 | Restore the board overlays (Best move, Threats, Pins…); remove the playback buttons instead | me | ☑ | The earlier "remove arrows" request meant the ⏮ ◀ ▶▶ ▶ ⏭ buttons. Keyboard shortcuts stay, with a hint in their place |
 
 Screenshot reader results: 99.98% of squares and 99.0% of positions exactly right on 500 held-out synthetic screenshots; 100% on 60 boards drawn in a real browser. The model is 124 KB and loads on first use. It hasn't been tried on real chess.com piece art (not licensed for training) or on 3D boards.
+
+## Round 6
+| # | Task | Status | Notes |
+|---|------|--------|-------|
+| 31 | Faster game review that doesn't hang at 80% | ☑ | The wait was Maia (~200 ms a position in plain JS, no progress shown, no recovery). Now a WebAssembly SIMD kernel (~21 ms, same output to 5e-7), progress at every step, and watchdogs that replace a stuck or crashed engine/worker. If Maia can't load, the review finishes engine-only and is completed at the next open. 514 game at depth 14 on 4 cores: 41 s → 10 s |
+| 32 | Several turning points, and where the game was decided | ☑ | `js/story.js`: lasting shifts in rating-aware chances; at most one is "decisive". Summary, graph lines, a tag on the move, game report |
+| 33 | Quieter review panel | ☑ | Verdict, short reason, better line; the rest behind More / More about this game (remembered) |
+| 34 | Simpler Games page | ☑ | Search, one Filter button with removable chips, Add games dialog, Fetch new, ⋯ menu. Also fixed: the table collapsed on phones |
+| 35 | Four tabs instead of seven | ☑ | Games, Analysis, Train (Your games, Puzzles, Play), Insights (Your play, Scout). Old links still work |
