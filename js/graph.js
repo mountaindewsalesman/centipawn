@@ -59,7 +59,10 @@ export class EvalGraph {
     mk('path', { d, class: 'g-white' }, svg);
     mk('line', { x1: 0, x2: W, y1: H / 2, y2: H / 2, class: 'g-mid' }, svg);
     // where the game turned
-    for (const t of this.turns) mk('line', { x1: x(t.i + 1), x2: x(t.i + 1), y1: 0, y2: H, class: `g-turn${t.decisive ? ' decisive' : ''}` }, svg);
+    for (const t of this.turns) {
+      if (t.steps) mk('rect', { x: x(t.from), y: 0, width: x(t.to + 1) - x(t.from), height: H, class: `g-stretch${t.decisive ? ' decisive' : ''}` }, svg);
+      else mk('line', { x1: x(t.i + 1), x2: x(t.i + 1), y1: 0, y2: H, class: `g-turn${t.decisive ? ' decisive' : ''}` }, svg);
+    }
     // key moments
     const r = this.review;
     r.moves.forEach((m, i) => {

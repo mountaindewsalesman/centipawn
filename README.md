@@ -124,7 +124,9 @@ table. Filters in use show as chips; click one to remove it. *Fetch new* gets ev
   it went, what to work on, accuracy by phase, the clock and all key moments.
 - **Where it was decided**: every **turning point** — a move after which the winning chances *at the players' ratings*
   settled at a different level, not just a spike the next move undid — and which one, if any, decided the game. A game
-  can have none or several. They are also vertical lines on the graph.
+  can have none or several. They are also vertical lines on the graph. When no single move did it and the advantage
+  was built up in small steps, the turning point is the whole **stretch of moves**, with its biggest steps (a band on
+  the graph).
 - **In depth** (the second tab, or *Full breakdown ▸* under a move's explanation), with a
   *This move / Whole game* switch: everything about the move on the board —
   why it got its label (winning chances, expected points, centipawns, the thresholds and which special rule applied,

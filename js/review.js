@@ -9,7 +9,7 @@ import { positionOverlays, parseFen, sqName } from './tactics.js';
 import { buildReview, terminalEval, judgeMove } from './analyzer.js';
 import { fromEngine } from './evals.js';
 import { sanLine, numberedLine, plainComment, briefComment, person, threatSummary } from './coach.js';
-import { turningPoints, decidedText } from './story.js';
+import { turningPoints, turnAt, decidedText } from './story.js';
 import { initViewer, openViewer, renderComment, bindLinks } from './lineviewer.js';
 import { identifyOpening } from './openings.js';
 import { enqueue, isQueued, jobState, jobKind } from './jobs.js';
@@ -1073,10 +1073,10 @@ function renderCoach() {
   const more = !!S.settings.coachMore;
   const brief = briefComment(r.comment, r.bestSan);
   const bare = /^\S+ (is (the|an?) (best|excellent|book) move|was the only legal move)/.test(plainComment(brief)); // says no more than the heading
-  const turn = gameTurns().find((t) => t.i === R.ply - 1);
+  const turn = turnAt(gameTurns(), R.ply - 1);
   const th = R.think.gameId === g.id ? R.think.answers.get(R.ply - 1) : null;
   // the verdict, one reason and the better move; everything else is under "More"
-  box.innerHTML = `<div class="coach-top">${badgeSvg(r.cls, 24)}<span class="label" style="color:${CLASSES[r.cls].color}">${clsPhrase(m.san, r.cls)}</span>${turn ? `<span class="turn-tag" title="${esc(turnText(personGame(g), turn))}">${turn.decisive ? 'Decided the game' : 'Turning point'}</span>` : ''}${evChip(knownEval(c.fen) || (c.pos && c.pos.eval))}</div>
+  box.innerHTML = `<div class="coach-top">${badgeSvg(r.cls, 24)}<span class="label" style="color:${CLASSES[r.cls].color}">${clsPhrase(m.san, r.cls)}</span>${turn ? `<span class="turn-tag" title="${esc(turnText(personGame(g), turn))}">${turn.steps ? 'Part of a slow turn' : turn.decisive ? 'Decided the game' : 'Turning point'}</span>` : ''}${evChip(knownEval(c.fen) || (c.pos && c.pos.eval))}</div>
     ${more || !bare ? `<div class="coach-text">${renderComment(more ? r.comment : brief, boldSan)}</div>` : ''}
     ${more ? linesBlock(r) : BAD.has(r.cls) ? betterRow(r, m) : ''}
     ${th ? `<div class="think-note">${badgeSvg(th.cls, 15)} Your think-first pick was <b>${esc(th.san)}</b> — ${CLASSES[th.cls].label.toLowerCase()}.</div>` : ''}
@@ -1577,7 +1577,8 @@ function renderSummary() {
   const label = (k) => `${moveNumberLabel(k)}${g.moves[k].san}`;
   const story = `<div class="story"><div class="section-title">Where it was decided</div>
       <div class="story-text">${boldSan(decidedText(g, a, T, (c) => person(pg, c), label))}</div>
-      ${T.map((t) => `<button class="turn${t.decisive ? ' decisive' : ''}" data-ply="${t.i + 1}" title="Go to this move">${badgeSvg(a.moves[t.i].cls, 18)}<b>${esc(label(t.i))}</b><span class="turn-to">${esc(turnText(pg, t))}</span>${t.decisive ? '<span class="turn-tag">Decisive</span>' : ''}</button>`).join('')}</div>`;
+      ${T.map((t) => (t.steps ? `<div class="turn slow${t.decisive ? ' decisive' : ''}"><span class="turn-row"><b>Moves ${parseInt(moveNumberLabel(t.from), 10)}–${parseInt(moveNumberLabel(t.to), 10)}</b><span class="turn-to">${esc(turnText(pg, t))}, step by step</span>${t.decisive ? '<span class="turn-tag">Decisive</span>' : ''}</span>
+        <span class="lesson-moves">${t.steps.map((i) => `<button class="lesson-move" data-ply="${i + 1}" title="Go to this move">${badgeSvg(a.moves[i].cls, 14)}${esc(label(i))}</button>`).join('')}</span></div>` : `<button class="turn${t.decisive ? ' decisive' : ''}" data-ply="${t.i + 1}" title="Go to this move">${badgeSvg(a.moves[t.i].cls, 18)}<b>${esc(label(t.i))}</b><span class="turn-to">${esc(turnText(pg, t))}</span>${t.decisive ? '<span class="turn-tag">Decisive</span>' : ''}</button>`)).join('')}</div>`;
   const more = !!S.settings.summaryMore;
   box.innerHTML = `<div class="summary">
     <div class="acc-cards">${card('w')}${card('b')}</div>
@@ -1597,7 +1598,7 @@ function renderSummary() {
   </div>`;
   $('[data-summore]', box).addEventListener('click', () => { S.settings.summaryMore = !more; saveSettings(); renderSummary(); updateFades(); });
   $$('[data-sum]', box).forEach((el) => el.addEventListener('click', () => openDepth(el.dataset.sum)));
-  $$('.km, .lesson-move, .turn', box).forEach((el) => el.addEventListener('click', () => goto(+el.dataset.ply)));
+  $$('.km, .lesson-move, button.turn', box).forEach((el) => el.addEventListener('click', () => goto(+el.dataset.ply)));
   const db = $('[data-drill]', box);
   if (db) db.addEventListener('click', () => import('./practice.js').then((m) => m.jumpTo({ mode: 'lesson', lesson: { id: g.id, plies: drill } })));
   bindLinks(box);

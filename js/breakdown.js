@@ -13,7 +13,7 @@ import {
 } from './coach.js';
 import { explorerMoves, scoreFor } from './explorer.js';
 import { REF_ELO } from './practical.js';
-import { turningPoints, decidedText, standing } from './story.js';
+import { turningPoints, turnAt, decidedText, standing } from './story.js';
 
 const FILES = 'abcdefgh';
 const A = {
@@ -532,8 +532,10 @@ export function moveBreakdown(game, a, k, opts = {}) {
       if (biggest && biggest.i === k) items.push(`It is the biggest drop of the game for ${me.obj}.`);
     }
     const before = W(P.eval, color), after = W(Q.eval, color);
-    const turn = turningPoints(game, a).find((t) => t.i === k);
-    if (turn) items.push(`This is a turning point${turn.decisive ? ', and the one that decided the game' : ''}: ${turnText(game, turn)}.`);
+    const turn = turnAt(turningPoints(game, a), k);
+    const at = (i) => moveLabel(game.moves[i].before, game.moves[i].san);
+    if (turn && turn.steps) items.push(`This was one of the main steps in a slow shift${turn.decisive ? ' that decided the game' : ''}, from ${at(turn.from)} to ${at(turn.to)}: ${turnText(game, turn)}.`);
+    else if (turn) items.push(`This is a turning point${turn.decisive ? ', and the one that decided the game' : ''}: ${turnText(game, turn)}.`);
     const ph = a.moves[k + 1] && a.moves[k + 1].phase !== r.phase ? `The game moves into ${{ middlegame: 'the middlegame', endgame: 'the endgame' }[a.moves[k + 1].phase] || a.moves[k + 1].phase} after this move.` : '';
     items.push(ph);
     sec('In the context of the game', items);
@@ -631,7 +633,7 @@ export function gameReport(game, a) {
   {
     const turns = turningPoints(game, a);
     sec('Where it was decided', [decidedText(game, a, turns, (c) => person(game, c), (k) => mv(k).trim()),
-      ...turns.map((t) => `${mv(t.i)} — ${turnText(game, t)}${t.decisive ? ' (decisive)' : ''}. ${briefComment(a.moves[t.i].comment, a.moves[t.i].bestSan)}`)]);
+      ...turns.map((t) => (t.steps ? `${mv(t.from).trim()} to ${mv(t.to).trim()}, step by step — ${turnText(game, t)}${t.decisive ? ' (decisive)' : ''}. Main steps: ${t.steps.map((i) => mv(i).trim()).join(', ')}.` : `${mv(t.i)} — ${turnText(game, t)}${t.decisive ? ' (decisive)' : ''}. ${briefComment(a.moves[t.i].comment, a.moves[t.i].bestSan)}`))]);
   }
 
   // errors by phase, per player
