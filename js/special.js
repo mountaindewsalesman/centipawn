@@ -10,23 +10,16 @@
 // CC BY-NC-SA — used as references only, nothing copied) and our own parity tests (tests/classify.mjs).
 import { Chess } from '../vendor/chess.js';
 import { parseFen, applyUci, material, inCheck, hangingPieces, see, sqIdx, VAL } from './tactics.js';
-import { winFor, winForElo, cpW } from './evals.js';
+import { winFor } from './evals.js';
 
-/** the next-best move scoring above this (win %, ≈ +6) means the position was completely winning anyway */
+/** Great: a next-best move this good (win %, ≈ +6) means the position was completely winning anyway */
 export const WINNING_ANYWAY = 90;
 /** Brilliant: the mover must not be worse than about −0.5 after the sacrifice */
 export const BRILLIANT_MIN_WIN = 45;
-/**
- * Brilliant: how much the sacrifice may give up against the best move (win%, as players at the mover's rating
- * convert), by rating (Lichess scale). chess.com is openly more generous at lower ratings; at the top only the best
- * move or a near-equal one counts. Without ratings: the best move, or within 1%.
- */
-export function brilliantTolerance(elo) {
-  if (!elo) return 1;
-  return Math.max(1, Math.min(6, 1 + (2300 - elo) * 5 / 1200));
-}
-/** … and so does an alternative this good (cp) at any rating */
-export const WINNING_ANYWAY_CP = 700;
+/** Brilliant: how much the sacrifice may give up against the best move (win %) */
+export const BRILLIANT_TOLERANCE = 7;
+/** Brilliant: an alternative this good (win %, ≈ +7.5) means the position was completely winning anyway */
+export const BRILLIANT_WINNING_ANYWAY = 94;
 /** Great: the mover must not be clearly losing after the move (≈ −1.7) */
 export const GREAT_MIN_WIN = 35;
 /**
@@ -155,23 +148,15 @@ export function wonStraightBack(fen, uci, color, sacSq) {
  * (P / Q = engine data before / after the move). Returns { ok, why }.
  */
 export function brilliantCheck(ctx) {
-  const { fen, uci, color, P, Q, cls, loss, motifs, pOwn, elo } = ctx;
+  const { fen, uci, color, P, Q, cls, loss, playedWin, motifs, pOwn } = ctx;
   const no = (why) => ({ ok: false, why });
   if (!motifs || !motifs.sacrifice) return no('no sacrifice');
   if (Q && Q.eval && Q.eval.mate === 0) return no('checkmate itself');
   if (inCheck(parseFen(fen).sq, color)) return no('escaping check');
-  // win% as players at the mover's rating convert (the plain lichess model when the game has no ratings)
-  const W = (e) => winForElo(e, color, elo);
-  const bestR = W(P.lines && P.lines[0] ? P.lines[0].eval : P.eval);
-  const playedR = Q && Q.eval ? W(Q.eval) : ctx.playedWin;
-  const lossR = cls === 'best' ? 0 : Math.max(0, bestR - playedR);
-  if (!(cls === 'best' || (elo ? lossR <= brilliantTolerance(elo) : cls === 'excellent' && loss < 1))) return no('not best');
-  if (playedR < BRILLIANT_MIN_WIN) return no('worse after it');
-  let alt = null;
-  for (const l of P.lines || []) if (l.pv && l.pv[0] !== uci) alt = Math.max(alt ?? -1, W(l.eval));
-  if ((alt ?? W(P.eval)) >= WINNING_ANYWAY) return no('completely winning anyway');
-  const second = (P.lines || []).filter((l) => l.pv && l.pv[0] !== uci).map((l) => cpW(l.eval) * (color === 'w' ? 1 : -1));
-  if (second.length && Math.max(...second) >= WINNING_ANYWAY_CP) return no('completely winning anyway');
+  // the same standard at every rating: the same move in the same position always gets the same label
+  if (cls !== 'best' && loss > BRILLIANT_TOLERANCE) return no('not best');
+  if (playedWin < BRILLIANT_MIN_WIN) return no('worse after it');
+  if ((alternativeWin(P, uci, color) ?? ctx.winBefore) >= BRILLIANT_WINNING_ANYWAY) return no('completely winning anyway');
   if (pOwn != null && pOwn >= 0.5) return no('most players at this level play it');
   // A capture that leaves a piece en prise is usually a trade offer or a combination that wins the material
   // straight back (the fork trick …Nxe4 Nxe4 d5, Bxf7+ Kxf7 Nxe4) — only a real sacrifice if the material stays

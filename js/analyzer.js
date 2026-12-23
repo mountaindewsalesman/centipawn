@@ -7,16 +7,12 @@ import { explainMove, person } from './coach.js';
 import { practical } from './practical.js';
 import { brilliantCheck, greatCheck } from './special.js';
 import { gameTrickiness, trickyNote } from './tricky.js';
-import { reviewElo } from './maia.js';
 
 export const REVIEW_VERSION = 24; // 24: labels fitted on 31 chess.com-reviewed games; 22: trickiness; 23: trickiness in the explanations instead of a tag
 const BAD_OR_OK = new Set(['excellent', 'good', 'inaccuracy', 'mistake']);
 const ERRORS = new Set(['mistake', 'blunder', 'miss']);
-/**
- * Most a move may lose (win %) and still be Excellent: 2, up to 3 for lower-rated players (Lichess scale), where a
- * small advantage is worth less. chess.com's own labels at 400–1050 fit 3 or more; higher ratings are not measured yet.
- */
-const excellentMax = (elo) => (elo ? Math.max(2, Math.min(3, 3 - (elo - 1400) / 500)) : 2);
+/** most a move may lose (win %) and still be Excellent */
+const EXCELLENT_MAX = 3;
 const SEVERITY = { excellent: 0, good: 1, inaccuracy: 2, mistake: 3, miss: 3, blunder: 4 };
 
 export function terminalEval(fen) {
@@ -100,10 +96,6 @@ export function buildReview(game, positions, depth, { offset = 0, noSpoiler = fa
   let openingSoFar = null;
   const moves = [];
   const trick = gameTrickiness(game, positions);
-  // the players' ratings (Lichess scale) when the game has them: Brilliant is judged by how players at that level
-  // actually convert an advantage (evals.js winForElo)
-  const rated = +game.whiteElo || +game.blackElo;
-  const elos = { w: rated ? reviewElo(game, 'w') : null, b: rated ? reviewElo(game, 'b') : null };
 
   game.moves.forEach((m, i) => {
     const color = m.color;
@@ -145,7 +137,7 @@ export function buildReview(game, positions, depth, { offset = 0, noSpoiler = fa
     const missedMaterial = !!(bestMotifs && bestMotifs.captureNet >= 2);
     const winBefore = winFor(P.eval, color);
     const baseCls = (L) => (legalCount === 1 ? 'forced' : book ? 'book' : isBest ? 'best'
-      : L < excellentMax(elos[color]) ? 'excellent' : L < 5 ? 'good' : L < 10 ? 'inaccuracy' : L < 20 ? 'mistake' : 'blunder');
+      : L < EXCELLENT_MAX ? 'excellent' : L < 5 ? 'good' : L < 10 ? 'inaccuracy' : L < 20 ? 'mistake' : 'blunder');
     // walking into a forced mate the best move avoided is always serious, even in a bad position — unless (human-aware)
     // the mate isn't something a human would find (by the style's standard)
     const mateVs = (e) => e && e.mate !== undefined && e.mate !== 0 && (e.mate > 0) !== (color === 'w');
@@ -167,10 +159,11 @@ export function buildReview(game, positions, depth, { offset = 0, noSpoiler = fa
     let cls = grade(ploss, !useH);
     const ecls = useH ? grade(loss, true) : cls; // what a pure engine review would say
 
-    // brilliant / great. Relative style: not for a move most players at this rating would play anyway — and a clearly best move few of them find is "great" too.
+    // brilliant / great. Relative style: not for a move most players at this rating would play anyway — and a clearly
+    // best move few of them find is "great" too.
     const pOwn = style === 'relative' && H ? H.pPlayed : null;
     const dbg = {};
-    const bc = brilliantCheck({ fen: m.before, uci: m.uci, color, P, Q, cls, loss, playedWin, winBefore, motifs, pOwn, elo: elos[color] });
+    const bc = brilliantCheck({ fen: m.before, uci: m.uci, color, P, Q, cls, loss, playedWin, winBefore, motifs, pOwn });
     if (bc.ok) cls = 'brilliant';
     else {
       if (debug && motifs && motifs.sacrifice) dbg.b = bc.why;
